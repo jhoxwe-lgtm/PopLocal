@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: localchat
+      POSTGRES_USER: chat_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    # Sin puerto publicado al host: PostgreSQL solo es accesible desde la red interna de Docker
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chat_user -d localchat"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - localchat-network
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://chat_user:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}@postgres:5432/localchat
+      # Secreto definido en .env (no versionado). Cámbialo en cada instalación.
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      JWT_EXPIRES_IN: "7d"
+      PORT: 3000
+      NODE_ENV: development
+      FRONTEND_URL: "http://localhost:3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./public:/app/public
+      - ./src:/app/src
+      - ./server.js:/app/server.js
+      - ./package.json:/app/package.json
+    networks:
+      - localchat-network
+
+volumes:
+  postgres_data:
+
+networks:
+  localchat-network:
+    driver: bridge
