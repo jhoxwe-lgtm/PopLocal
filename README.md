@@ -48,7 +48,30 @@ PopLocal/
 
 - Docker Desktop (Windows/macOS) o Docker Engine + Compose (Linux).
 
-## 🚀 Inicio rápido
+## 🚀 Inicio rápido (un solo comando)
+
+Solo necesitas **Docker** instalado (Docker Desktop en Windows/Mac, Docker Engine en Linux).
+
+**Windows:**
+
+```powershell
+.\install.ps1
+```
+
+**Linux/macOS:**
+
+```bash
+bash install.sh
+```
+
+El instalador detecta Docker, genera el `.env` con secretos aleatorios seguros (contraseñas de PostgreSQL y JWT), construye las imágenes y arranca la app. Al terminar te muestra los enlaces:
+
+- `http://localhost:3000` (esta PC)
+- `http://IP-local:3000` (para compartir con amigos de la misma WiFi)
+
+> Si prefieres configurarlo a mano, sigue los pasos manuales de abajo.
+
+### Pasos manuales
 
 1. **Configura los secretos.** Copia `.env.example` a `.env` y genera contraseñas distintas para el administrador de PostgreSQL, el usuario de aplicación y JWT.
 
@@ -86,6 +109,18 @@ Los datos (usuarios, amigos y mensajes) viven en el volumen `postgres_data` y so
 5. Cuando la acepte, aparecerá en **Chats**. Abre el chat y escribe: los mensajes llegan en tiempo real y se guardan en la base de datos.
 6. En la cabecera de un chat, el botón **⋯** permite eliminar a un amigo (con confirmación).
 7. Menú de usuario (arriba a la derecha): perfil y **Cerrar sesión**.
+
+## 👥 Cómo se unen los amigos (importante)
+
+La app funciona con **una única instancia central**: todos los usuarios chatean entre sí a través de la MISMA base de datos. Si cada uno instala la app en su casa, tendrían dos chats separados que no se comunican.
+
+Formas de que tus amigos se unan, de más simple a más completa:
+
+1. **Misma WiFi (casa/oficina):** instala la app con `install.ps1` / `install.sh` y comparte el enlace `http://IP-local:3000`. Tus amigos solo necesitan el navegador.
+2. **Desde otra casa, sin abrir puertos (recomendado):** instala [Tailscale](https://tailscale.com) (gratis) en el servidor y en el equipo de tu amigo. Tu amigo entra a `http://nombre-del-servidor:3000` a través de la red privada de Tailscale. Cifrado extremo a extremo, sin exposición pública.
+3. **Desde cualquier lugar, público:** usa el despliegue con dominio y HTTPS (`docker-compose.prod.yml`) o un VPS pequeño. Tu amigo solo entra al enlace con el navegador.
+
+Tu amigo NUNCA necesita instalar Docker ni clonar el repositorio; solo el navegador (o Tailscale si eliges la opción 2).
 
 ## 📱 Acceso desde el móvil u otro dispositivo (misma WiFi)
 
