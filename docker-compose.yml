@@ -23,7 +23,7 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_APP_USER:-chat_app}:${POSTGRES_APP_PASSWORD:?Define POSTGRES_APP_PASSWORD en .env}@postgres:5432/localchat
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_APP_USER:-chat_app}:${POSTGRES_APP_PASSWORD:?Define POSTGRES_APP_PASSWORD en .env}@postgres:5432/localchat}
       # Secreto definido en .env (no versionado). Cámbialo en cada instalación.
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}

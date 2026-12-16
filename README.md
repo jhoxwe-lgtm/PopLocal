@@ -133,7 +133,8 @@ DATABASE_SSL=false
 DATABASE_SSL_REJECT_UNAUTHORIZED=true
 ```
 
-Si PostgreSQL está en otro servidor o proveedor, usa `DATABASE_SSL=true`,
+Si PostgreSQL está en otro servidor o proveedor, configura también
+`DATABASE_URL=postgresql://...` apuntando al proveedor y usa `DATABASE_SSL=true`,
 `DATABASE_SSL_REJECT_UNAUTHORIZED=true` y proporciona el certificado CA en
 `DATABASE_SSL_CA`. Si PostgreSQL permanece en el mismo host Docker, la red
 interna de Docker puede mantenerse con `DATABASE_SSL=false`.
