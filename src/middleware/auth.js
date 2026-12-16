@@ -117,7 +117,7 @@ export async function createSession(userId, res) {
     res.cookie('token', accessToken, {
         httpOnly: true,
         secure: env.NODE_ENV === 'production' || env.FRONTEND_URL.startsWith('https://'),
-        sameSite: 'lax',
+        sameSite: 'strict',
         maxAge: maxAgeMs,
         path: '/'
     });

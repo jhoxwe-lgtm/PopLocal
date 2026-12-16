@@ -19,6 +19,7 @@ services:
 
   app:
     build: .
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://chat_user:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}@postgres:5432/localchat
       # Secreto definido en .env (no versionado). Cámbialo en cada instalación.
@@ -32,11 +33,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    volumes:
-      - ./public:/app/public
-      - ./src:/app/src
-      - ./server.js:/app/server.js
-      - ./package.json:/app/package.json
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     networks:
       - localchat-network
 

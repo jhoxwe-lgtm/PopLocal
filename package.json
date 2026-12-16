@@ -9,7 +9,12 @@
     "db:init": "node database/init.js",
     "test": "echo \"No tests yet\" && exit 0"
   },
-  "keywords": ["chat", "websocket", "postgresql", "local"],
+  "keywords": [
+    "chat",
+    "websocket",
+    "postgresql",
+    "local"
+  ],
   "author": "",
   "license": "MIT",
   "type": "module",
@@ -24,7 +29,6 @@
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.11.5",
     "socket.io": "^4.7.5",
-    "zod": "^3.22.4"
-  },
-  "devDependencies": {}
+    "zod": "^4.6.7"
+  }
 }

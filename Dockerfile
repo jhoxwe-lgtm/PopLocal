@@ -5,9 +5,9 @@ WORKDIR /app
 # Instalar dependencias del sistema para pg
 RUN apk add --no-cache postgresql-client
 
-# Copiar package.json e instalar dependencias
+# Copiar manifests e instalar dependencias reproducibles
 COPY package*.json ./
-RUN npm install
+RUN npm ci --omit=dev
 
 # Copiar código fuente
 COPY . .

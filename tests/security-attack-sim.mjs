@@ -94,7 +94,8 @@ console.log('\n=== 2. JWT falsificado / manipulado ===');
     const a = await register('atk_a');
     const now = Math.floor(Date.now() / 1000);
 
-    const oldSecret = '[REDACTED-ROTATED-SECRET]';
+    // Secreto ficticio: nunca guardar secretos reales o históricos en tests.
+    const oldSecret = 'test-only-rotated-secret-never-used-in-production';
     const forgedOld = forgeJwt({ userId: a.id, iat: now, exp: now + 3600 }, oldSecret);
     let r = await api('/api/auth/me', { token: forgedOld });
     ok(r.status === 401, 'JWT firmado con el secreto antiguo filtrado -> 401', `(dio ${r.status})`);
@@ -109,6 +110,15 @@ console.log('\n=== 2. JWT falsificado / manipulado ===');
     // Token válido de verdad
     r = await api('/api/auth/me', { token: a.token });
     ok(r.status === 200 && r.data.user.username === a.username, 'Sesión legítima sigue funcionando', `(dio ${r.status})`);
+
+    r = await api('/api/users/me', {
+        method: 'PUT',
+        token: a.token,
+        headers: { Origin: 'http://evil.example' },
+        body: { avatar_url: null }
+    });
+    ok(r.status === 403 && r.data.code === 'CSRF_ORIGIN',
+        'Petición autenticada desde origen externo -> 403 CSRF', `(dio ${r.status})`);
 }
 
 // ============================================
@@ -204,8 +214,8 @@ console.log('\n=== 6. Cabeceras de seguridad y CORS ===');
 
     // Error genérico con JSON mal formado
     r = await api('/api/auth/login', { method: 'POST', rawBody: '{esto no es json' });
-    ok(r.status === 400 && r.data.error === 'Solicitud inválida' && !JSON.stringify(r.data).includes('SyntaxError'),
-        'JSON mal formado devuelve error genérico', JSON.stringify(r.data));
+    ok(r.status === 400 && r.data?.error === 'Solicitud inválida' && !JSON.stringify(r.data).includes('SyntaxError'),
+        'JSON mal formado devuelve error genérico', `(status ${r.status}) ${JSON.stringify(r.data)}`);
 }
 
 // ============================================

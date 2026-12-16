@@ -131,7 +131,7 @@ router.post('/logout', optionalAuth, async (req, res) => {
         res.clearCookie('token', {
             httpOnly: true,
             secure: env.NODE_ENV === 'production' || env.FRONTEND_URL.startsWith('https://'),
-            sameSite: 'lax',
+            sameSite: 'strict',
             path: '/'
         });
 

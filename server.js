@@ -11,6 +11,7 @@ import helmet from 'helmet';
 import { pool } from './src/config/db.js';
 import { env } from './src/config/env.js';
 import { authMiddleware } from './src/middleware/auth.js';
+import { csrfProtection } from './src/middleware/csrf.js';
 
 import authRoutes from './src/routes/auth.js';
 import userRoutes from './src/routes/users.js';
@@ -66,6 +67,7 @@ app.use(cors({
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+app.use('/api', csrfProtection);
 
 // Rate limiting general solo para la API (no para estáticos ni socket.io)
 app.use('/api', rateLimit({

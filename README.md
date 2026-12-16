@@ -109,7 +109,8 @@ Los datos (usuarios, amigos y mensajes) viven en el volumen `postgres_data` y so
 ## 🔐 Seguridad
 
 - Contraseñas con hash **bcrypt** (coste 12).
-- **JWT** en cookie `HttpOnly` + `SameSite=Lax`, con sesiones revocables en el servidor: el logout invalida el token y desconecta los sockets activos.
+- **JWT** en cookie `HttpOnly` + `SameSite=Strict`, con sesiones revocables en el servidor: el logout invalida el token y desconecta los sockets activos.
+- **Protección CSRF** mediante validación estricta de `Origin`/`Referer` en operaciones autenticadas; se admite también el origen del host local para acceso desde Android por IP.
 - **Validación con zod** en todas las entradas (registro, login, búsqueda, mensajes, UUIDs, paginación).
 - **Consultas SQL parametrizadas** (sin inyección SQL).
 - **Rate limiting**: 300 peticiones/15 min por IP en la API; 20 intentos fallidos/15 min en login y registro; límites en sockets para mensajes y solicitudes.
@@ -117,6 +118,7 @@ Los datos (usuarios, amigos y mensajes) viven en el volumen `postgres_data` y so
 - **XSS** mitigado escapando el contenido dinámico en el frontend y con **Helmet + CSP**.
 - **Cookies `Secure`** automáticas si `NODE_ENV=production` o `FRONTEND_URL` usa `https://`.
 - **PostgreSQL no se publica al host**: solo es accesible desde la red interna de Docker.
+- El contenedor de la aplicación se ejecuta como usuario no root, sin privilegios adicionales, con filesystem de solo lectura y sin montar el código fuente del host.
 - Archivos estáticos sin caché larga para recibir siempre la última versión.
 
 Los secretos (`JWT_SECRET`, `POSTGRES_PASSWORD`) se leen de `.env`, que no se sube al repositorio. Genera valores propios y distintos para cada instalación.
