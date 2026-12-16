@@ -21,6 +21,12 @@ import { initializeSocket } from './src/socket/index.js';
 
 const app = express();
 const httpServer = createServer(app);
+const trustProxy = env.TRUST_PROXY === 'true'
+    ? true
+    : /^\d+$/.test(env.TRUST_PROXY)
+        ? Number(env.TRUST_PROXY)
+        : false;
+app.set('trust proxy', trustProxy);
 
 // ============================================
 // CONFIGURACIÓN SOCKET.IO

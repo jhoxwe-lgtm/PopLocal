@@ -8,8 +8,12 @@ export const pool = new Pool({
     max: 20,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
-    // SSL solo en producción
-    ssl: env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
+    ssl: env.DATABASE_SSL
+        ? {
+            rejectUnauthorized: env.DATABASE_SSL_REJECT_UNAUTHORIZED,
+            ca: env.DATABASE_SSL_CA || undefined
+        }
+        : false
 });
 
 // Test conexión al iniciar

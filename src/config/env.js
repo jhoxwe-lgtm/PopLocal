@@ -7,6 +7,10 @@ const envSchema = z.object({
     PORT: z.coerce.number().int().positive().default(3000),
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     FRONTEND_URL: z.string().url().default('http://localhost:3000'),
+    TRUST_PROXY: z.string().default('false'),
+    DATABASE_SSL: z.string().default('false').transform(value => value.toLowerCase() === 'true'),
+    DATABASE_SSL_REJECT_UNAUTHORIZED: z.string().default('true').transform(value => value.toLowerCase() !== 'false'),
+    DATABASE_SSL_CA: z.string().optional(),
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
     RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(300)
 });

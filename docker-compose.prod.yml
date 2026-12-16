@@ -1,0 +1,32 @@
+services:
+  app:
+    environment:
+      NODE_ENV: production
+      FRONTEND_URL: https://${DOMAIN:?Define DOMAIN en .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
+      TRUST_PROXY: "1"
+    expose:
+      - "3000"
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:?Define DOMAIN en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - localchat-network
+
+volumes:
+  caddy_data:
+  caddy_config:

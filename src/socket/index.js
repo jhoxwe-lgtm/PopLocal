@@ -32,7 +32,7 @@ export function initializeSocket(io) {
             // Verificar JWT
             let decoded;
             try {
-                decoded = jwt.verify(token, env.JWT_SECRET);
+                decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
             } catch (err) {
                 return next(new Error('Token inválido'));
             }

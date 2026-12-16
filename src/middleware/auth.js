@@ -20,7 +20,7 @@ export async function authMiddleware(req, res, next) {
         // Verificar JWT
         let decoded;
         try {
-            decoded = jwt.verify(token, env.JWT_SECRET);
+            decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
         } catch (err) {
             if (err.name === 'TokenExpiredError') {
                 return res.status(401).json({ error: 'Sesión expirada', code: 'TOKEN_EXPIRED' });
@@ -64,7 +64,7 @@ export async function optionalAuth(req, res, next) {
             return next();
         }
 
-        const decoded = jwt.verify(token, env.JWT_SECRET);
+        const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
         const tokenHash = hashToken(token);
 
         const sessionResult = await query(

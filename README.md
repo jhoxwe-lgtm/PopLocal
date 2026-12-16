@@ -50,7 +50,7 @@ PopLocal/
 
 ## 🚀 Inicio rápido
 
-1. **Configura los secretos.** Copia `.env.example` a `.env` y rellena `POSTGRES_PASSWORD` y `JWT_SECRET` (mínimo 32 caracteres aleatorios).
+1. **Configura los secretos.** Copia `.env.example` a `.env` y genera contraseñas distintas para el administrador de PostgreSQL, el usuario de aplicación y JWT.
 
    ```powershell
    Copy-Item .env.example .env
@@ -106,6 +106,47 @@ Los datos (usuarios, amigos y mensajes) viven en el volumen `postgres_data` y so
 
 > La app funciona por HTTP dentro de la red local. No la expongas directamente a Internet sin poner HTTPS delante (por ejemplo Caddy o Nginx como proxy inverso).
 
+## 🌐 Despliegue en Internet
+
+El archivo `docker-compose.prod.yml` añade Caddy como proxy inverso y obtiene/renueva automáticamente el certificado HTTPS de Let's Encrypt.
+
+Requisitos:
+
+1. Un dominio, por ejemplo `chat.example.com`.
+2. Registros DNS `A`/`AAAA` apuntando al servidor.
+3. Puertos 80 y 443 permitidos en el firewall y router.
+4. Secretos reales y únicos en `.env`.
+
+Configura `.env`:
+
+```dotenv
+DOMAIN=chat.example.com
+NODE_ENV=production
+FRONTEND_URL=https://chat.example.com
+JWT_EXPIRES_IN=1h
+POSTGRES_ADMIN_USER=chat_admin
+POSTGRES_ADMIN_PASSWORD=una-clave-larga-aleatoria
+POSTGRES_APP_USER=chat_app
+POSTGRES_APP_PASSWORD=otra-clave-larga-aleatoria
+JWT_SECRET=un-secreto-aleatorio-de-96-caracteres
+DATABASE_SSL=false
+DATABASE_SSL_REJECT_UNAUTHORIZED=true
+```
+
+Si PostgreSQL está en otro servidor o proveedor, usa `DATABASE_SSL=true`,
+`DATABASE_SSL_REJECT_UNAUTHORIZED=true` y proporciona el certificado CA en
+`DATABASE_SSL_CA`. Si PostgreSQL permanece en el mismo host Docker, la red
+interna de Docker puede mantenerse con `DATABASE_SSL=false`.
+
+Arranca la versión pública:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+La aplicación no publica el puerto 3000 en este modo; solo Caddy expone 80/443.
+No uses `docker compose down -v` en producción: elimina todos los datos.
+
 ## 🔐 Seguridad
 
 - Contraseñas con hash **bcrypt** (coste 12).
@@ -119,21 +160,31 @@ Los datos (usuarios, amigos y mensajes) viven en el volumen `postgres_data` y so
 - **Cookies `Secure`** automáticas si `NODE_ENV=production` o `FRONTEND_URL` usa `https://`.
 - **PostgreSQL no se publica al host**: solo es accesible desde la red interna de Docker.
 - El contenedor de la aplicación se ejecuta como usuario no root, sin privilegios adicionales, con filesystem de solo lectura y sin montar el código fuente del host.
+- PostgreSQL se inicializa con un usuario administrativo separado del usuario de aplicación. La aplicación no usa `SUPERUSER`, `CREATEDB`, `CREATEROLE` ni `BYPASSRLS`.
+- Para PostgreSQL remoto se puede activar TLS con validación de CA; nunca uses `rejectUnauthorized=false`.
 - Archivos estáticos sin caché larga para recibir siempre la última versión.
 
-Los secretos (`JWT_SECRET`, `POSTGRES_PASSWORD`) se leen de `.env`, que no se sube al repositorio. Genera valores propios y distintos para cada instalación.
+Los secretos (`JWT_SECRET`, `POSTGRES_ADMIN_PASSWORD`, `POSTGRES_APP_PASSWORD`) se leen de `.env`, que no se sube al repositorio. Genera valores propios y distintos para cada instalación.
 
 ## ⚙️ Variables de entorno
 
 | Variable | Obligatoria | Descripción |
 | --- | --- | --- |
-| `POSTGRES_PASSWORD` | Sí | Contraseña del usuario `chat_user` de PostgreSQL |
+| `POSTGRES_ADMIN_USER` | No | Usuario administrativo usado solo para inicializar PostgreSQL (por defecto `chat_user`) |
+| `POSTGRES_ADMIN_PASSWORD` | Sí | Contraseña administrativa de PostgreSQL |
+| `POSTGRES_APP_USER` | No | Usuario limitado usado por la aplicación (por defecto `chat_app`) |
+| `POSTGRES_APP_PASSWORD` | Sí | Contraseña del usuario limitado de la aplicación |
 | `JWT_SECRET` | Sí | Secreto para firmar los JWT (mínimo 32 caracteres) |
 | `DATABASE_URL` | Sí | Cadena de conexión PostgreSQL |
 | `JWT_EXPIRES_IN` | No | Duración de la sesión (por defecto `7d`) |
 | `PORT` | No | Puerto del servidor (por defecto `3000`) |
 | `NODE_ENV` | No | `development`, `production` o `test` |
+| `TRUST_PROXY` | No | Saltos de proxy confiables; usa `1` detrás de Caddy/Nginx |
 | `FRONTEND_URL` | No | Origen permitido para CORS (por defecto `http://localhost:3000`) |
+| `DOMAIN` | Producción | Dominio usado por Caddy para HTTPS |
+| `DATABASE_SSL` | No | `true` para PostgreSQL remoto con TLS; por defecto `false` |
+| `DATABASE_SSL_REJECT_UNAUTHORIZED` | No | Debe ser `true` en producción |
+| `DATABASE_SSL_CA` | No | Certificado CA PEM del proveedor PostgreSQL |
 | `RATE_LIMIT_WINDOW_MS` | No | Ventana del rate limit en ms (por defecto `900000`) |
 | `RATE_LIMIT_MAX_REQUESTS` | No | Máximo de peticiones por ventana (por defecto `300`) |
 
@@ -145,7 +196,7 @@ Los secretos (`JWT_SECRET`, `POSTGRES_PASSWORD`) se leen de `.env`, que no se su
 | `tests/socket-audit.mjs` | Socket.io: autenticación, online/offline, solicitudes en vivo, mensajes, typing y leído (20 checks) |
 | `tests/reject-audit.mjs` | Flujo de rechazo de solicitudes y reenvío (9 checks) |
 | `tests/frontend-audit.mjs` | Frontend real con jsdom + fetch con cookies + Socket.io (login 14 checks, chat 40 checks) |
-| `tests/security-attack-sim.mjs` | Simulador de ataques: JWT falsificado, SQLi, IDOR/UUID, fuga de emails, cabeceras, XSS/CSP, rate limit y logout en sockets (42 checks) |
+| `tests/security-attack-sim.mjs` | Simulador de ataques: JWT falsificado, SQLi, IDOR/UUID, fuga de emails, CSRF, cabeceras, XSS/CSP, rate limit y logout en sockets (43 checks) |
 
 Los scripts se ejecutan dentro del contenedor `pop-app-1`. Los de socket y frontend necesitan `socket.io-client` y `jsdom` en `/tmp` del contenedor:
 
@@ -177,7 +228,7 @@ docker exec pop-app-1 node /tmp/tests/security-attack-sim.mjs
 
 ## 🛠️ Solución de problemas
 
-- **La app no arranca**: revisa `docker compose logs app`; lo más común es que falten `POSTGRES_PASSWORD` o `JWT_SECRET` en `.env`.
+- **La app no arranca**: revisa `docker compose logs app`; lo más común es que falten `POSTGRES_ADMIN_PASSWORD`, `POSTGRES_APP_PASSWORD` o `JWT_SECRET` en `.env`.
 - **No carga desde el móvil**: confirma que ambos dispositivos están en la misma WiFi, usa la IPv4 correcta y revisa la regla del firewall (puerto TCP 3000).
 - **Cambios en `package.json` o `Dockerfile`**: reconstruye con `docker compose up -d --build`. Los cambios en `public/`, `src/` y `server.js` se reflejan por volumen montado.
 
