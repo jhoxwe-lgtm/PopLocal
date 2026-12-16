@@ -50,9 +50,20 @@ PopLocal/
 
 ## 🚀 Inicio rápido (un solo comando)
 
-Solo necesitas **Docker** instalado (Docker Desktop en Windows/Mac, Docker Engine en Linux).
+### Windows: doble clic en `Instalar-PopLocal.bat`
 
-**Windows:**
+La opción más simple: haz **doble clic** en `Instalar-PopLocal.bat` y el instalador lo hace todo:
+
+1. Instala Docker Desktop automáticamente si no lo tienes (con `winget`).
+2. Espera a que el motor de Docker esté listo.
+3. Genera el `.env` con secretos aleatorios seguros.
+4. Construye y arranca la app, y abre tu navegador en `http://localhost:3000`.
+
+Solo tendrás que confirmar la ventana de administrador de Docker la primera vez.
+
+### Alternativas
+
+**Windows (si ya tienes Docker):**
 
 ```powershell
 .\install.ps1
