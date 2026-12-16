@@ -1,116 +1,153 @@
 # 💬 !PopLocal
 
-Chat privado 1 a 1 para red local (WiFi/LAN), con cuentas de usuario, solicitudes de amistad, estado en línea/desconectado, mensajes en tiempo real y historial persistente en PostgreSQL. Funciona desde navegador web y desde Android sin instalar nada.
+> Chat privado 1 a 1 para tu red local (WiFi/LAN). Sin instalar apps: funciona desde el navegador del PC o del móvil.
 
-## Arquitectura
+![Node.js](https://img.shields.io/badge/Node.js-20-339933?logo=node.js&logoColor=white)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
+![Socket.io](https://img.shields.io/badge/Socket.io-4-010101?logo=socket.io&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-- **Backend**: Node.js 20 + Express + Socket.io
-- **Base de datos**: PostgreSQL 15
-- **Frontend**: HTML/CSS/JavaScript vanilla (módulos ES, sin build)
-- **Autenticación**: bcrypt + JWT en cookie `HttpOnly` + sesiones revocables en BD (hash SHA-256 del token)
-- **Tiempo real**: Socket.io (WebSocket con fallback a polling)
-- **Docker Compose**: `postgres` + `app`
+## ✨ Características
 
-```
-pop/
-├── server.js                 # Entrada Express + Socket.io
+- 👤 **Cuentas de usuario** con registro e inicio de sesión (usuario, email y contraseña).
+- 🤝 **Solicitudes de amistad**: enviar, aceptar o rechazar, y eliminar amigos.
+- 🔎 **Directorio de usuarios** con estado en línea / última vez conectado.
+- 💬 **Mensajería en tiempo real** con indicador de "escribiendo...", confirmación de leído (✓✓) y historial guardado en PostgreSQL.
+- 📱 **Diseño responsive** optimizado para PC y móvil (teclado, safe areas, paneles adaptables).
+- 🔒 **Seguridad desde el diseño**: ver [Seguridad](#-seguridad).
+
+## 🧱 Arquitectura
+
+| Capa | Tecnología |
+| --- | --- |
+| Backend | Node.js 20, Express, Socket.io |
+| Base de datos | PostgreSQL 15 |
+| Frontend | HTML, CSS y JavaScript vanilla (módulos ES, sin build) |
+| Autenticación | bcrypt + JWT en cookie `HttpOnly` + sesiones revocables en BD |
+| Tiempo real | Socket.io (WebSocket con fallback a polling) |
+| Despliegue | Docker Compose (`app` + `postgres`) |
+
+```text
+PopLocal/
+├── server.js                  # Entrada de Express + Socket.io
 ├── src/
-│   ├── config/               # DB y variables de entorno (zod)
-│   ├── middleware/           # auth, validación (zod), rate limiting
-│   ├── routes/               # auth, users, friends, messages
-│   ├── socket/               # autenticación y handlers de Socket.io
-├── public/                   # Frontend (index.html, chat.html, js/, style.css)
-├── database/init.sql         # Esquema de PostgreSQL
-├── tests/                    # Scripts de auditoría (REST, sockets, frontend)
+│   ├── config/                # Conexión a BD y validación de variables de entorno
+│   ├── middleware/            # Autenticación, validación (zod), rate limiting
+│   ├── routes/                # auth, users, friends, messages
+│   └── socket/                # Autenticación y handlers de Socket.io
+├── public/                    # Frontend: index.html, chat.html, js/, style.css
+├── database/init.sql          # Esquema de PostgreSQL
+├── tests/                     # Auditorías REST, sockets, frontend y seguridad
 ├── docker-compose.yml
 └── Dockerfile
 ```
 
-## Requisitos
+## 📋 Requisitos
 
-- Docker Desktop (Windows/macOS) o Docker Engine + Compose (Linux)
+- Docker Desktop (Windows/macOS) o Docker Engine + Compose (Linux).
 
-## Arranque
+## 🚀 Inicio rápido
 
-```powershell
-cd C:\Users\jhoxw\OneDrive\Documentos\testeo\pop
-docker compose up -d --build
-```
+1. **Configura los secretos.** Copia `.env.example` a `.env` y rellena `POSTGRES_PASSWORD` y `JWT_SECRET` (mínimo 32 caracteres aleatorios).
 
-Comprobar estado:
-
-```powershell
-docker compose ps
-docker logs pop-app-1
-```
-
-La app queda en el puerto **3000**. Para detenerla:
-
-```powershell
-docker compose down
-```
-
-Los datos (usuarios, amigos, mensajes) se guardan en el volumen `postgres_data` y sobreviven a reinicios. Para **borrar todo** y empezar de cero: `docker compose down -v`.
-
-## Cómo usarla
-
-1. Abre la app (ver secciones siguientes).
-2. En la pantalla de login, pestaña **Registrarse**, crea tu usuario (nombre de usuario, email y contraseña de mínimo 8 caracteres).
-3. En la pestaña **Usuarios** verás a los demás usuarios registrados y su estado (en línea / última vez).
-4. Pulsa el botón de agregar (icono de persona con +) junto a un usuario para enviarle una solicitud.
-5. La otra persona verá la solicitud en **Solicitudes** (con un badge rojo) y podrá **Aceptar** o **Rechazar**.
-6. Cuando la acepte, aparecerá en **Chats**. Abre el chat y escribe: los mensajes llegan en tiempo real, con indicador de "escribiendo...", confirmación de leído (✓✓) y se guardan en la base de datos.
-7. En la cabecera de un chat, el botón **⋯** permite eliminar a un amigo (con confirmación).
-8. Menú de usuario (arriba a la derecha): perfil y **Cerrar sesión**.
-
-## Acceso desde Android y otros dispositivos (misma WiFi)
-
-1. Averigua la IP local de tu PC: `ipconfig` → busca la dirección IPv4 de tu adaptador WiFi (ej. `192.168.1.50`).
-2. En el móvil (misma red WiFi), abre el navegador (Chrome, Firefox...) y entra a:
-
+   ```powershell
+   Copy-Item .env.example .env
    ```
+
+   En Linux/macOS: `cp .env.example .env`.
+
+2. **Arranca los contenedores.**
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. **Comprueba el estado.**
+
+   ```bash
+   docker compose ps
+   docker logs pop-app-1
+   ```
+
+4. **Abre la app** en [http://localhost:3000](http://localhost:3000).
+
+Para detenerla: `docker compose down`.
+
+Los datos (usuarios, amigos y mensajes) viven en el volumen `postgres_data` y sobreviven a reinicios. Para **borrar todo** y empezar de cero: `docker compose down -v`.
+
+## 🧭 Cómo usarla
+
+1. En la pantalla de login, abre la pestaña **Registrarse** y crea tu usuario (contraseña de mínimo 8 caracteres).
+2. En **Usuarios** verás a las demás personas registradas y su estado.
+3. Pulsa el botón de agregar junto a un usuario para enviarle una solicitud.
+4. La otra persona la verá en **Solicitudes** (con un badge rojo) y podrá **Aceptar** o **Rechazar**.
+5. Cuando la acepte, aparecerá en **Chats**. Abre el chat y escribe: los mensajes llegan en tiempo real y se guardan en la base de datos.
+6. En la cabecera de un chat, el botón **⋯** permite eliminar a un amigo (con confirmación).
+7. Menú de usuario (arriba a la derecha): perfil y **Cerrar sesión**.
+
+## 📱 Acceso desde el móvil u otro dispositivo (misma WiFi)
+
+1. Averigua la IP local de tu PC: ejecuta `ipconfig` y busca la dirección IPv4 del adaptador WiFi (por ejemplo `192.168.1.50`).
+2. Desde el navegador del móvil, conectado a la misma WiFi, entra a:
+
+   ```text
    http://192.168.1.50:3000
    ```
 
 3. Si no carga, permite el puerto 3000 en el Firewall de Windows (PowerShell como administrador):
 
    ```powershell
-   New-NetFirewallRule -DisplayName "!PopLocal 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private
+   New-NetFirewallRule -DisplayName "PopLocal 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private
    ```
 
-   (También puedes aceptar el aviso de Windows Firewall la primera vez que arranca Docker.)
+   Si tu red WiFi está configurada como "Pública" en Windows, cambia `-Profile Private` por `-Profile Any -RemoteAddress LocalSubnet` para limitarlo a tu red local.
 
-> El certificado no es necesario para una red local: la app funciona por HTTP dentro de tu WiFi. No la expongas directamente a Internet sin poner HTTPS delante (por ejemplo Caddy/Nginx como proxy inverso).
+> La app funciona por HTTP dentro de la red local. No la expongas directamente a Internet sin poner HTTPS delante (por ejemplo Caddy o Nginx como proxy inverso).
 
-## Seguridad
+## 🔐 Seguridad
 
-- Contraseñas con bcrypt (coste 12).
-- JWT firmado con secreto aleatorio de 96 caracteres, almacenado en cookie `HttpOnly` + `SameSite=Lax`; sesiones revocables en el servidor (logout invalida el token).
-- Validación de todas las entradas con zod (registro, login, perfiles, búsqueda, mensajes, UUIDs).
-- Consultas SQL parametrizadas (sin inyección SQL).
-- Rate limiting: 300 peticiones/15 min por IP en la API; 20 intentos fallidos/15 min en login/registro.
-- Mensajes solo permitidos entre amigos (comprobado en REST y en Socket.io); acceso a conversaciones ajenas bloqueado.
-- XSS mitigado escapando todo el contenido dinámico en el frontend.
-- PostgreSQL solo publicado en `127.0.0.1:5432` (no accesible desde la red local).
-- Estáticos sin caché larga para que los clientes reciban siempre la última versión.
+- Contraseñas con hash **bcrypt** (coste 12).
+- **JWT** en cookie `HttpOnly` + `SameSite=Lax`, con sesiones revocables en el servidor: el logout invalida el token y desconecta los sockets activos.
+- **Validación con zod** en todas las entradas (registro, login, búsqueda, mensajes, UUIDs, paginación).
+- **Consultas SQL parametrizadas** (sin inyección SQL).
+- **Rate limiting**: 300 peticiones/15 min por IP en la API; 20 intentos fallidos/15 min en login y registro; límites en sockets para mensajes y solicitudes.
+- **Permisos**: solo se puede escribir y ver conversaciones con amigos (comprobado en REST y en Socket.io).
+- **XSS** mitigado escapando el contenido dinámico en el frontend y con **Helmet + CSP**.
+- **Cookies `Secure`** automáticas si `NODE_ENV=production` o `FRONTEND_URL` usa `https://`.
+- **PostgreSQL no se publica al host**: solo es accesible desde la red interna de Docker.
+- Archivos estáticos sin caché larga para recibir siempre la última versión.
 
-Los secretos (`JWT_SECRET`, `POSTGRES_PASSWORD`) se leen de un archivo `.env` no versionado. Copia `.env.example` a `.env` y genera valores aleatorios propios; antes de usar la app fuera de una red de confianza, usa HTTPS (la cookie `Secure` se activa sola con `NODE_ENV=production` o `FRONTEND_URL` con `https://`).
+Los secretos (`JWT_SECRET`, `POSTGRES_PASSWORD`) se leen de `.env`, que no se sube al repositorio. Genera valores propios y distintos para cada instalación.
 
-## Pruebas / auditoría
+## ⚙️ Variables de entorno
 
-Los scripts de `tests/` cubren:
+| Variable | Obligatoria | Descripción |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | Sí | Contraseña del usuario `chat_user` de PostgreSQL |
+| `JWT_SECRET` | Sí | Secreto para firmar los JWT (mínimo 32 caracteres) |
+| `DATABASE_URL` | Sí | Cadena de conexión PostgreSQL |
+| `JWT_EXPIRES_IN` | No | Duración de la sesión (por defecto `7d`) |
+| `PORT` | No | Puerto del servidor (por defecto `3000`) |
+| `NODE_ENV` | No | `development`, `production` o `test` |
+| `FRONTEND_URL` | No | Origen permitido para CORS (por defecto `http://localhost:3000`) |
+| `RATE_LIMIT_WINDOW_MS` | No | Ventana del rate limit en ms (por defecto `900000`) |
+| `RATE_LIMIT_MAX_REQUESTS` | No | Máximo de peticiones por ventana (por defecto `300`) |
+
+## 🧪 Pruebas y auditoría
 
 | Script | Qué verifica |
 | --- | --- |
-| `audit.mjs` | REST: registro, login, sesión, usuarios, solicitudes, amistad, mensajería, permisos, logout (45 checks) |
-| `socket-audit.mjs` | Socket.io: autenticación, online/offline, solicitud/aceptación en vivo, mensajes, typing, leído (20 checks) |
-| `reject-audit.mjs` | Flujo de rechazo de solicitudes y reenvío (9 checks) |
-| `frontend-audit.mjs` | Frontend real con jsdom + fetch con cookies + Socket.io (login 14 checks, chat 40 checks) |
-| `security-attack-sim.mjs` | Simulador de ataques: auth, JWT falsificado, SQLi, IDOR/UUID, fuga de emails, cabeceras, XSS/CSP, rate limit y logout en sockets (42 checks) |
+| `tests/audit.mjs` | REST: registro, login, sesión, usuarios, solicitudes, amistad, mensajería, permisos y logout (45 checks) |
+| `tests/socket-audit.mjs` | Socket.io: autenticación, online/offline, solicitudes en vivo, mensajes, typing y leído (20 checks) |
+| `tests/reject-audit.mjs` | Flujo de rechazo de solicitudes y reenvío (9 checks) |
+| `tests/frontend-audit.mjs` | Frontend real con jsdom + fetch con cookies + Socket.io (login 14 checks, chat 40 checks) |
+| `tests/security-attack-sim.mjs` | Simulador de ataques: JWT falsificado, SQLi, IDOR/UUID, fuga de emails, cabeceras, XSS/CSP, rate limit y logout en sockets (42 checks) |
 
-Ejecución dentro del contenedor (los scripts de socket/frontend necesitan `socket.io-client` y `jsdom` instalados en `/tmp` del contenedor):
+Los scripts se ejecutan dentro del contenedor `pop-app-1`. Los de socket y frontend necesitan `socket.io-client` y `jsdom` en `/tmp` del contenedor:
 
-```powershell
+```bash
 # Copiar tests y frontend al contenedor e instalar dependencias de prueba en /tmp
 docker cp tests pop-app-1:/tmp/tests
 docker cp public pop-app-1:/tmp/pub
@@ -121,8 +158,27 @@ docker exec pop-app-1 node /tmp/tests/audit.mjs
 docker exec pop-app-1 node /tmp/tests/socket-audit.mjs
 docker exec pop-app-1 node /tmp/tests/reject-audit.mjs
 
-# Frontend (jsdom): preparar copias y ejecutar login y chat
+# Frontend (jsdom)
 docker exec pop-app-1 sh -c "mkdir -p /tmp/jsfront /tmp/html && cp /tmp/pub/js/*.js /tmp/jsfront/ && cp /tmp/pub/chat.html /tmp/pub/index.html /tmp/html/"
 docker exec pop-app-1 node /tmp/tests/frontend-audit.mjs login
 docker exec pop-app-1 node /tmp/tests/frontend-audit.mjs chat
+
+# Simulador de ataques
+docker exec pop-app-1 node /tmp/tests/security-attack-sim.mjs
 ```
+
+> Los tests crean usuarios de prueba con correos `@test.chat` y `@t.chat`. Para limpiarlos:
+>
+> ```bash
+> docker exec pop-postgres-1 psql -U chat_user -d localchat -c "DELETE FROM users WHERE email LIKE '%@test.chat' OR email LIKE '%@t.chat';"
+> ```
+
+## 🛠️ Solución de problemas
+
+- **La app no arranca**: revisa `docker compose logs app`; lo más común es que falten `POSTGRES_PASSWORD` o `JWT_SECRET` en `.env`.
+- **No carga desde el móvil**: confirma que ambos dispositivos están en la misma WiFi, usa la IPv4 correcta y revisa la regla del firewall (puerto TCP 3000).
+- **Cambios en `package.json` o `Dockerfile`**: reconstruye con `docker compose up -d --build`. Los cambios en `public/`, `src/` y `server.js` se reflejan por volumen montado.
+
+## 📄 Licencia
+
+MIT.
