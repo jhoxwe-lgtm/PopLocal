@@ -3,15 +3,13 @@
 .env.*
 !.env.example
 
-# Dependencias y build
+# Dependencias y build (package-lock.json SÍ se incluye: lo necesita npm ci)
 node_modules
 npm-debug.log*
-# package-lock.json se necesita para npm ci
 
-# Tests y desarrollo - permitir en build context para tests
-# tests
-# *.test.js
-# *.spec.js
+# Cobertura y configuración de tests
+# Nota: tests/ y los *.test.js SÍ se incluyen en el contexto:
+# el stage builder ejecuta "npm run test:unit" antes del prune.
 vitest.config.ts
 coverage
 
@@ -20,12 +18,8 @@ coverage
 .github
 .gitignore
 
-# Documentación
-README.md
-TESTING.md
+# Documentación (docker-compose*.yml y Dockerfile se copian por necesidad del build)
 *.md
-!docker-compose*.yml
-!Dockerfile
 
 # IDE y OS
 .vscode
@@ -38,10 +32,8 @@ install.sh
 install.ps1
 Instalar-PopLocal.bat
 
-# Configuración de desarrollo
-vitest.config.ts
-# migration-config.js se necesita en runtime
-# PopLocal-Plan-de-Mejora.pdf
+# Documentos de planificación
+PopLocal-Plan-de-Mejora.pdf
 
 # Cache y temporales
 *.log
