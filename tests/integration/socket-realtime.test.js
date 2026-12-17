@@ -7,8 +7,8 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { io } from 'socket.io-client';
 import { query } from '../../src/config/db.js';
 
-// URL base hardcodeada para tests de integración (puerto 3001 del docker-compose.test.yml)
-const BASE = 'http://localhost:3001';
+// URL base configurable via env (en CI usa BASE_URL=http://app-test:3000)
+const BASE = process.env.BASE_URL || 'http://localhost:3001';
 
 // fetch es nativo en Node 18+
 const fetch = globalThis.fetch;

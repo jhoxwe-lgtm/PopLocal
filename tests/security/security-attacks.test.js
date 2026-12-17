@@ -8,8 +8,8 @@ import { createHmac } from 'node:crypto';
 import { io } from 'socket.io-client';
 import { query } from '../../src/config/db.js';
 
-// URL base hardcodeada para tests de seguridad (puerto 3001 del docker-compose.test.yml)
-const BASE = 'http://localhost:3001';
+// URL base configurable via env (en CI usa BASE_URL=http://app-test:3000)
+const BASE = process.env.BASE_URL || 'http://localhost:3001';
 const rand = () => Math.random().toString(36).slice(2, 8);
 
 // fetch es nativo en Node 18+
