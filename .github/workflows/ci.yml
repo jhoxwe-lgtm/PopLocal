@@ -105,25 +105,15 @@ jobs:
             sleep 3
           done
 
-      - name: Run integration tests (in test runner container)
+      - name: Run integration tests (in app-test container)
         run: |
-          docker compose -f docker-compose.test.yml run --rm -u root \
-            -e BASE_URL_PROTOCOL=http \
-            -e BASE_URL_HOST=app-test \
-            -e BASE_URL_PORT=3000 \
-            -e DATABASE_URL=postgresql://chat_test:chat_test_password@postgres-test:5432/localchat_test \
-            -e JWT_SECRET=test-secret-key-for-ci-only-32chars-v2 \
-            app-test sh -c "npm ci && npm run test:integration"
+          docker compose -f docker-compose.test.yml exec -T -u root app-test \
+            sh -c "BASE_URL_PROTOCOL=http BASE_URL_HOST=app-test BASE_URL_PORT=3000 DATABASE_URL=postgresql://chat_test:chat_test_password@postgres-test:5432/localchat_test JWT_SECRET=test-secret-key-for-ci-only-32chars-v2 npm ci && npm run test:integration"
 
-      - name: Run security tests (in test runner container)
+      - name: Run security tests (in app-test container)
         run: |
-          docker compose -f docker-compose.test.yml run --rm -u root \
-            -e BASE_URL_PROTOCOL=http \
-            -e BASE_URL_HOST=app-test \
-            -e BASE_URL_PORT=3000 \
-            -e DATABASE_URL=postgresql://chat_test:chat_test_password@postgres-test:5432/localchat_test \
-            -e JWT_SECRET=test-secret-key-for-ci-only-32chars-v2 \
-            app-test sh -c "npm ci && npm run test:security"
+          docker compose -f docker-compose.test.yml exec -T -u root app-test \
+            sh -c "BASE_URL_PROTOCOL=http BASE_URL_HOST=app-test BASE_URL_PORT=3000 DATABASE_URL=postgresql://chat_test:chat_test_password@postgres-test:5432/localchat_test JWT_SECRET=test-secret-key-for-ci-only-32chars-v2 npm ci && npm run test:security"
 
       - name: Upload coverage
         uses: actions/upload-artifact@v4
