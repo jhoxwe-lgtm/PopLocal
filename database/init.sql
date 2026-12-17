@@ -194,3 +194,20 @@ WHERE f.user_id = (SELECT id FROM users WHERE id = u.id); -- Se filtra en query
 -- ('admin', 'admin@local.chat', '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj/RK.PZvO.S'), -- pass: admin123
 -- ('usuario1', 'user1@local.chat', '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj/RK.PZvO.S'),
 -- ('usuario2', 'user2@local.chat', '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj/RK.PZvO.S');
+
+-- ============================================
+-- PERMISOS PARA USUARIO DE APLICACIÓN (chat_app)
+-- ============================================
+-- Permitir a chat_app crear tablas (necesario para migraciones automáticas)
+GRANT CREATE ON SCHEMA public TO chat_app;
+GRANT USAGE, CREATE ON SCHEMA public TO chat_app;
+
+-- Transferir ownership de todas las tablas a chat_app para que pueda crear índices
+ALTER TABLE users OWNER TO chat_app;
+ALTER TABLE sessions OWNER TO chat_app;
+ALTER TABLE friend_requests OWNER TO chat_app;
+ALTER TABLE friendships OWNER TO chat_app;
+ALTER TABLE messages OWNER TO chat_app;
+
+-- Transferir ownership de la vista a chat_app para que pueda recrearla
+ALTER VIEW v_recent_conversations OWNER TO chat_app;

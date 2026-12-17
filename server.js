@@ -1,5 +1,6 @@
 import dotenv from 'dotenv';
-dotenv.config();
+// No sobrescribir variables de entorno ya definidas (ej. por Docker Compose)
+dotenv.config({ override: false });
 import express from 'express';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
@@ -18,6 +19,7 @@ import userRoutes from './src/routes/users.js';
 import friendRoutes from './src/routes/friends.js';
 import messageRoutes from './src/routes/messages.js';
 import { initializeSocket } from './src/socket/index.js';
+import { runMigrations } from './database/run-migrations.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -168,18 +170,34 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
 // ============================================
-// INICIAR SERVIDOR
+// EJECUTAR MIGRACIONES Y INICIAR SERVIDOR
 // ============================================
 const PORT = env.PORT;
-httpServer.listen(PORT, '0.0.0.0', () => {
+
+async function startServer() {
+  try {
+    // Ejecutar migraciones antes de iniciar el servidor
+    await runMigrations();
+  } catch (error) {
+    console.error('❌ No se pudo iniciar: migraciones fallaron');
+    process.exit(1);
+  }
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`
-╔═══════════════════════════════════════════════════════════╗
+╔════════════════════════════════════════════════════════════╗
 ║  💬 !PopLocal Server                                     ║
 ║  ──────────────────────────────────────────────────────  ║
 ║  🌐 HTTP:     http://0.0.0.0:${PORT}                        ║
 ║  🔌 WebSocket: ws://0.0.0.0:${PORT}                         ║
 ║  🗄️  DB:      PostgreSQL (localchat)                     ║
 ║  🌍 Env:      ${env.NODE_ENV.padEnd(20)} ║
-╚═══════════════════════════════════════════════════════════╝
+╚═════════════════════════════════════════════════════════════╝
     `);
+  });
+}
+
+startServer().catch(err => {
+  console.error('❌ Error fatal al iniciar:', err);
+  process.exit(1);
 });

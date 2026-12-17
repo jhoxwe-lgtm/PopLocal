@@ -150,3 +150,20 @@ CREATE TRIGGER trigger_update_last_seen
     BEFORE UPDATE ON users
     FOR EACH ROW
     EXECUTE FUNCTION update_last_seen_on_transition();
+
+-- ============================================
+-- PERMISOS PARA USUARIO DE APLICACIÓN (chat_app)
+-- ============================================
+-- Permitir a chat_app crear tablas (necesario para migraciones automáticas)
+GRANT CREATE ON SCHEMA public TO chat_app;
+GRANT USAGE, CREATE ON SCHEMA public TO chat_app;
+
+-- Transferir ownership de todas las tablas a chat_app para que pueda crear índices
+ALTER TABLE users OWNER TO chat_app;
+ALTER TABLE sessions OWNER TO chat_app;
+ALTER TABLE friend_requests OWNER TO chat_app;
+ALTER TABLE friendships OWNER TO chat_app;
+ALTER TABLE messages OWNER TO chat_app;
+
+-- Transferir ownership de la vista a chat_app para que pueda recrearla
+ALTER VIEW v_recent_conversations OWNER TO chat_app;
