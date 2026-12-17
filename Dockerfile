@@ -55,7 +55,6 @@ COPY --from=builder --chown=nodejs:nodejs /app/server.js ./
 COPY --from=builder --chown=nodejs:nodejs /app/migration-config.js ./
 COPY --from=builder --chown=nodejs:nodejs /app/migrations ./migrations
 COPY --from=builder --chown=nodejs:nodejs /app/tests ./tests
-COPY --from=builder --chown=nodejs:nodejs /app/vitest.config.ts ./
 
 # Variables de entorno por defecto
 ENV NODE_ENV=production \
