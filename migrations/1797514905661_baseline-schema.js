@@ -172,7 +172,6 @@ export const up = (pgm) => {
       ELSE
         NEW.last_seen = OLD.last_seen;
       END IF;
-      NEW.updated_at = NOW();
       RETURN NEW;
     END;
     `

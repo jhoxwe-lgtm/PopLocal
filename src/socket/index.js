@@ -33,8 +33,11 @@ function syncUserPresence(userId) {
                     ? await userOnline(userId)
                     : await userOffline(userId);
                 // Notificar solo transiciones reales online <-> offline
+                // Al ir ONLINE: lastSeen = null (están online ahora)
+                // Al ir OFFLINE: lastSeen = timestamp real de desconexión
                 if (presence.wasOnline !== online) {
-                    notifyStatus(ioInstance, userId, online, presence.lastSeen);
+                    const notifyLastSeen = online ? null : presence.lastSeen;
+                    notifyStatus(ioInstance, userId, online, notifyLastSeen);
                 }
             } catch (err) {
                 console.error('Error actualizando presencia:', err);

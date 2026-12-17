@@ -640,7 +640,7 @@ body.chat-page {
 .request-info { flex: 1; min-width: 0; }
 .request-name { font-weight: 500; }
 .request-meta { font-size: 0.75rem; color: var(--text-muted); }
-.request-actions { display: flex; gap: var(--space-2); }
+.request-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
 /* Panel: Chats */
 .chats-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: var(--space-2); }
@@ -699,8 +699,16 @@ body.chat-page {
     align-items: center;
     gap: var(--space-4);
 }
-.chat-header-avatar { position: relative; }
-.chat-header-status { position: absolute; bottom: 0; right: 0; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg-secondary); }
+.chat-header-avatar { position: relative; display: flex; align-items: center; }
+.chat-header-status {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid var(--bg-secondary);
+    background: var(--text-muted);
+    flex-shrink: 0;
+    margin-left: 6px;
+}
 .chat-header-status.online { background: var(--success); }
 .chat-header-info { flex: 1; min-width: 0; }
 .chat-header-name { font-weight: 600; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -927,7 +935,15 @@ button, a, .chat-item, .user-item, .auth-tab, .sidebar-tab {
     .btn-friend-action { min-width: 40px; min-height: 40px; }
     .chat-item { padding: 10px 12px; min-height: 60px; }
     .request-item { padding: 10px 12px; }
-    .request-actions .btn { min-height: 40px; }
+    .request-actions { flex-direction: column; width: 100%; }
+    .request-actions .btn {
+        width: 100%;
+        min-height: 44px;
+        justify-content: center;
+        font-size: 0.875rem;
+        padding: var(--space-2) var(--space-4);
+    }
+    .request-actions .btn + .btn { margin-top: var(--space-2); }
 
     .chat-active .chat-header {
         padding: 10px var(--space-3);
