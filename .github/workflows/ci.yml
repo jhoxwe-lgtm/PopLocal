@@ -162,6 +162,19 @@ jobs:
     name: Docker Build & Validate
     runs-on: ubuntu-latest
     needs: [unit-tests, integration-and-security-tests, npm-audit]
+    env:
+      # Valores dummy para validación de docker-compose.yml (producción)
+      POSTGRES_ADMIN_USER: chat_user
+      POSTGRES_ADMIN_PASSWORD: dummy_admin_password_for_ci_validation_only
+      POSTGRES_APP_USER: chat_app
+      POSTGRES_APP_PASSWORD: dummy_app_password_for_ci_validation_only
+      JWT_SECRET: test-secret-key-for-ci-only-32chars-v2
+      DATABASE_URL: postgresql://chat_app:dummy_app_password_for_ci_validation_only@postgres:5432/localchat
+      NODE_ENV: development
+      FRONTEND_URL: http://localhost:3000
+      DATABASE_SSL: 'false'
+      DATABASE_SSL_REJECT_UNAUTHORIZED: 'true'
+      DATABASE_SSL_CA: ''
     steps:
       - name: Checkout
         uses: actions/checkout@v4
