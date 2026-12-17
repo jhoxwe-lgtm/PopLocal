@@ -11,7 +11,7 @@ env:
   POSTGRES_USER: chat_test
   POSTGRES_PASSWORD: chat_test_password
   POSTGRES_DB: localchat_test
-  JWT_SECRET: ${{ secrets.JWT_SECRET || 'test-secret-key-for-ci-only' }}
+  JWT_SECRET: ${{ secrets.JWT_SECRET || 'test-secret-key-for-ci-only-32chars-v2' }}
 
 jobs:
   lint-and-typecheck:
