@@ -172,9 +172,22 @@ app.use('/api', csrfProtection);
 // Rate limiting para API
 app.use('/api', simpleRateLimit);
 
-// Health check
-app.get('/health', (req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+// Health check: verifica también la conexión a PostgreSQL
+app.get('/health', async (req, res) => {
+    let database = 'ok';
+    try {
+        await pool.query('SELECT 1');
+    } catch {
+        database = 'error';
+    }
+
+    const healthy = database === 'ok';
+    res.status(healthy ? 200 : 503).json({
+        status: healthy ? 'ok' : 'degraded',
+        database,
+        uptime: Math.floor(process.uptime()),
+        timestamp: new Date().toISOString()
+    });
 });
 
 // ============================================

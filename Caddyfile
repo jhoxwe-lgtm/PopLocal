@@ -1,4 +1,35 @@
-{$DOMAIN} {
+# ============================================
+# PopLocal - HTTPS en red local (CA interna de Caddy)
+# ============================================
+# Caddy genera y renueva el certificado TLS automáticamente.
+# DOMAIN puede ser un hostname (poplocal.local) o la IP local (192.168.1.21).
+#
+# Para que PC/móvil confíen en el certificado sin avisos, instala la CA raíz:
+#   docker cp pop-caddy-1:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
+# Ver PRODUCTION.md para instrucciones por dispositivo.
+
+{
+    # Si el cliente no envía SNI (habitual al acceder por IP), usar DOMAIN
+    # para seleccionar el certificado en lugar de abortar el handshake.
+    default_sni {$DOMAIN:localhost}
+}
+
+{$DOMAIN:localhost} {
+    # Certificado firmado por la CA interna de Caddy (no requiere dominio público)
+    # curves: excluye el key exchange post-cuántico (X25519MLKEM768) que rompe
+    # el handshake con clientes Windows/Schannel antiguos.
+    tls internal {
+        curves x25519 secp256r1 secp384r1
+    }
+
     encode gzip
+
+    # Logs a stdout -> Docker los rota según docker-compose.prod.yml
+    log {
+        output stdout
+        format console
+    }
+
+    # Proxy inverso a la app (HTTP + WebSocket Socket.IO)
     reverse_proxy app:3000
 }

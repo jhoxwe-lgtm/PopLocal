@@ -1,2 +1,6 @@
 .env
 node_modules/
+
+# Certificados y backups locales
+caddy-root.crt
+backup_*.sql

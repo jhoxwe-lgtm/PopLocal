@@ -1,13 +1,21 @@
+# Override de producción (red local con HTTPS interno de Caddy)
+# Uso: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 services:
   app:
     environment:
       NODE_ENV: production
-      FRONTEND_URL: https://${DOMAIN:?Define DOMAIN en .env}
+      FRONTEND_URL: https://${DOMAIN:-localhost}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
       TRUST_PROXY: "1"
     expose:
       - "3000"
+    # La app deja de publicar el puerto 3000 al host: todo pasa por Caddy (HTTPS)
     ports: !reset []
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   caddy:
     image: caddy:2-alpine
@@ -15,7 +23,7 @@ services:
     depends_on:
       - app
     environment:
-      DOMAIN: ${DOMAIN:?Define DOMAIN en .env}
+      DOMAIN: ${DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"
@@ -26,6 +34,11 @@ services:
       - caddy_config:/config
     networks:
       - localchat-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   caddy_data:
