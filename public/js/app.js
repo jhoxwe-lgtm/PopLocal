@@ -42,8 +42,9 @@ async function initializeApp() {
         return;
     }
 
-    // Renderizar datos del usuario en la cabecera
+    // Renderizar datos del usuario en la cabecera y mantenerlos sincronizados
     renderHeaderUser();
+    store.subscribe('user', () => renderHeaderUser());
 
     // Inicializar módulos
     initFriends();
@@ -104,11 +105,17 @@ function setupUIListeners() {
     const sidebar = document.getElementById('chat-sidebar');
     const sidebarBackdrop = document.getElementById('sidebar-backdrop');
 
-    const setSidebar = (open) => {
+    const setSidebar = (open, { restoreFocus = false } = {}) => {
         actions.setSidebarOpen(open);
         sidebar.classList.toggle('open', open);
         sidebarBackdrop?.classList.toggle('open', open);
         sidebarToggle.setAttribute('aria-expanded', String(open));
+        sidebarToggle.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+        if (open && window.innerWidth <= 768) {
+            sidebar.querySelector('.sidebar-tab.active')?.focus({ preventScroll: true });
+        } else if (restoreFocus) {
+            sidebarToggle.focus();
+        }
     };
 
     sidebarToggle.addEventListener('click', () => setSidebar(!store.getState().sidebarOpen));
@@ -128,63 +135,130 @@ function setupUIListeners() {
         setSidebar(true);
     }
 
-    // User menu dropdown
+    // User menu dropdown accesible por teclado
     const userMenuBtn = document.getElementById('user-menu-btn');
     const userDropdown = document.getElementById('user-dropdown');
+    const getMenuItems = () => [...userDropdown.querySelectorAll('.user-dropdown-item:not([disabled])')];
+
+    const openUserMenu = ({ focusItem = false } = {}) => {
+        actions.setUserMenuOpen(true);
+        userDropdown.classList.add('open');
+        userMenuBtn.setAttribute('aria-expanded', 'true');
+        if (focusItem) getMenuItems()[0]?.focus();
+    };
+
+    const closeUserMenu = ({ restoreFocus = false } = {}) => {
+        const wasOpen = store.getState().userMenuOpen;
+        actions.setUserMenuOpen(false);
+        userDropdown.classList.remove('open');
+        userMenuBtn.setAttribute('aria-expanded', 'false');
+        if (wasOpen && restoreFocus) userMenuBtn.focus();
+    };
+
     userMenuBtn.addEventListener('click', () => {
-        const open = !store.getState().userMenuOpen;
-        actions.setUserMenuOpen(open);
-        userDropdown.classList.toggle('open', open);
-        userMenuBtn.setAttribute('aria-expanded', open);
+        if (store.getState().userMenuOpen) closeUserMenu();
+        else openUserMenu();
+    });
+
+    userMenuBtn.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            openUserMenu({ focusItem: true });
+        }
+    });
+
+    userDropdown.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closeUserMenu({ restoreFocus: true });
+            return;
+        }
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+        const items = getMenuItems();
+        if (items.length === 0) return;
+        e.preventDefault();
+        const currentIndex = items.indexOf(document.activeElement);
+        let nextIndex = 0;
+        if (e.key === 'ArrowDown') nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length;
+        else if (e.key === 'ArrowUp') nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1;
+        else if (e.key === 'End') nextIndex = items.length - 1;
+        items[nextIndex].focus();
     });
 
     // Cerrar dropdown al click fuera
     document.addEventListener('click', (e) => {
         if (store.getState().userMenuOpen && !userMenuBtn.contains(e.target) && !userDropdown.contains(e.target)) {
-            actions.setUserMenuOpen(false);
-            userDropdown.classList.remove('open');
-            userMenuBtn.setAttribute('aria-expanded', 'false');
+            closeUserMenu();
         }
     });
 
     // Dropdown actions
-    document.getElementById('user-dropdown').addEventListener('click', (e) => {
+    userDropdown.addEventListener('click', (e) => {
         const action = e.target.closest('[data-action]')?.dataset.action;
         if (action === 'logout') {
+            closeUserMenu();
             logout();
         } else if (action === 'profile') {
             const user = store.getState().user;
             if (user) showToast(`Perfil: ${user.username} (${user.email})`, 'info');
-            actions.setUserMenuOpen(false);
-            userDropdown.classList.remove('open');
-            userMenuBtn.setAttribute('aria-expanded', 'false');
+            closeUserMenu({ restoreFocus: true });
         }
     });
 
-    // Requests modal (mobile)
+    // Requests modal (mobile) con foco gestionado
     const requestsTab = document.querySelector('[data-panel="requests"]');
     const requestsModal = document.getElementById('requests-modal');
     const requestsModalClose = document.getElementById('requests-modal-close');
+    let focusBeforeModal = null;
 
-    if (window.innerWidth <= 768) {
+    const openRequestsModal = () => {
+        if (!requestsModal) return;
+        focusBeforeModal = document.activeElement;
+        requestsModal.classList.remove('hidden');
+        requestsModal.hidden = false;
+        requestsModalClose?.focus();
+    };
+
+    const closeRequestsModal = ({ restoreFocus = true } = {}) => {
+        if (!requestsModal) return;
+        const wasOpen = !requestsModal.hidden;
+        requestsModal.classList.add('hidden');
+        requestsModal.hidden = true;
+        if (wasOpen && restoreFocus && focusBeforeModal?.focus) {
+            focusBeforeModal.focus();
+        }
+    };
+
+    if (window.innerWidth <= 768 && requestsTab) {
         requestsTab.addEventListener('click', (e) => {
             if (store.getState().requests.length > 0) {
                 e.preventDefault();
-                requestsModal.classList.remove('hidden');
-                requestsModal.hidden = false;
+                openRequestsModal();
             }
         });
     }
 
-    requestsModalClose.addEventListener('click', () => {
-        requestsModal.classList.add('hidden');
-        requestsModal.hidden = true;
+    requestsModalClose?.addEventListener('click', () => closeRequestsModal());
+
+    requestsModal?.addEventListener('click', (e) => {
+        if (e.target === requestsModal) closeRequestsModal();
     });
 
-    requestsModal.addEventListener('click', (e) => {
-        if (e.target === requestsModal) {
-            requestsModal.classList.add('hidden');
-            requestsModal.hidden = true;
+    // Mantener el foco dentro del modal mientras está abierto
+    requestsModal?.addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab' || requestsModal.hidden) return;
+        const focusable = [...requestsModal.querySelectorAll(
+            'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )].filter(el => el.offsetParent !== null || el === document.activeElement);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
         }
     });
 
@@ -193,16 +267,13 @@ function setupUIListeners() {
         // Escape cierra modales/dropdowns
         if (e.key === 'Escape') {
             if (store.getState().userMenuOpen) {
-                actions.setUserMenuOpen(false);
-                userDropdown.classList.remove('open');
-                userMenuBtn.setAttribute('aria-expanded', 'false');
+                closeUserMenu({ restoreFocus: true });
             }
-            if (!requestsModal.hidden) {
-                requestsModal.classList.add('hidden');
-                requestsModal.hidden = true;
+            if (requestsModal && !requestsModal.hidden) {
+                closeRequestsModal();
             }
             if (store.getState().sidebarOpen) {
-                setSidebar(false);
+                setSidebar(false, { restoreFocus: true });
             }
         }
 

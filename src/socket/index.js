@@ -2,20 +2,66 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { query } from '../config/db.js';
 import { setIO, joinUserRoom, leaveUserRoom } from './utils.js';
-import { handlePresence, userOnline, userOffline } from './handlers/presence.js';
+import { handlePresence, userOnline, userOffline, reconcilePresence } from './handlers/presence.js';
 import { handleFriends } from './handlers/friends.js';
 import { handleMessages } from './handlers/messages.js';
+import { markPendingDelivered } from '../services/messages.js';
 
 const connectedUsers = new Map(); // socket.id -> { userId, socket, tokenHash }
 let ioInstance = null;
+let presenceReady = Promise.resolve();
+const presenceQueues = new Map(); // userId -> Promise (serializa cambios de presencia)
+
+function hasActiveConnection(userId) {
+    for (const entry of connectedUsers.values()) {
+        if (entry.userId === userId) return true;
+    }
+    return false;
+}
+
+// Actualiza la presencia en BD según las conexiones reales de Socket.io y
+// notifica a todos los clientes. Se serializa por usuario para que una
+// reconexión rápida no deje un estado offline tardío.
+function syncUserPresence(userId) {
+    const previous = presenceQueues.get(userId) || Promise.resolve();
+    const next = previous
+        .catch(() => {})
+        .then(async () => {
+            const online = hasActiveConnection(userId);
+            try {
+                const presence = online
+                    ? await userOnline(userId)
+                    : await userOffline(userId);
+                // Notificar solo transiciones reales online <-> offline
+                if (presence.wasOnline !== online) {
+                    notifyStatus(ioInstance, userId, online, presence.lastSeen);
+                }
+            } catch (err) {
+                console.error('Error actualizando presencia:', err);
+            }
+        })
+        .finally(() => {
+            if (presenceQueues.get(userId) === next) presenceQueues.delete(userId);
+        });
+
+    presenceQueues.set(userId, next);
+    return next;
+}
 
 export function initializeSocket(io) {
     setIO(io);
     ioInstance = io;
 
+    // Reconciliar presencia antes de aceptar conexiones nuevas
+    presenceReady = reconcilePresence().catch(err => {
+        console.error('Error reconciliando presencia al arrancar:', err);
+    });
+
     // Middleware de autenticación para Socket.io
     io.use(async (socket, next) => {
         try {
+            await presenceReady;
+
             // Token viene en handshake.auth o en las cookies de la petición
             const cookieHeader = socket.handshake.headers.cookie || '';
             const cookieToken = cookieHeader
@@ -66,16 +112,18 @@ export function initializeSocket(io) {
         const { userId, username } = socket.user;
         console.log(`🔌 Usuario conectado: ${username} (${userId})`);
 
-        // Guardar conexión
+        // Guardar conexión y unir a room personal. La room user:<id> agrupa
+        // todas las pestañas/dispositivos del mismo usuario.
         connectedUsers.set(socket.id, { userId, socket, tokenHash: socket.tokenHash });
-
-        // Unir a room personal
         joinUserRoom(socket, userId);
 
-        // Actualizar estado online en BD y notificar a todos los conectados
-        userOnline(userId)
-            .then(() => notifyStatus(io, userId, true))
-            .catch(err => console.error('Error marcando online:', err));
+        // Socket.io es la fuente de verdad de la presencia
+        syncUserPresence(userId);
+
+        // Entregar mensajes pendientes al usuario que acaba de conectar
+        markPendingDelivered(userId).catch(err => {
+            console.error('Error marcando mensajes entregados:', err);
+        });
 
         // Registrar handlers
         handlePresence(socket);
@@ -83,24 +131,13 @@ export function initializeSocket(io) {
         handleMessages(socket);
 
         // Desconexión
-        socket.on('disconnect', async (reason) => {
+        socket.on('disconnect', (reason) => {
             console.log(`🔌 Usuario desconectado: ${username} (${reason})`);
             connectedUsers.delete(socket.id);
-
-            // Verificar si el usuario tiene otras conexiones abiertas
-            const otherConnections = Array.from(connectedUsers.values()).some(u => u.userId === userId);
-
-            if (!otherConnections) {
-                // Usuario completamente desconectado
-                try {
-                    await userOffline(userId);
-                } catch (err) {
-                    console.error('Error marcando offline:', err);
-                }
-                notifyStatus(io, userId, false);
-            }
-
             leaveUserRoom(socket, userId);
+
+            // Solo se marca offline si no quedan otras pestañas/dispositivos
+            syncUserPresence(userId);
         });
 
         // Error handling
@@ -123,23 +160,47 @@ export function initializeSocket(io) {
         } catch (err) {
             console.error('Error limpiando sesiones:', err);
         }
-    }, 60 * 60 * 1000);
+    }, 60 * 60 * 1000).unref();
 
     console.log('✅ Socket.io inicializado');
 }
 
 // Notifica a todos los clientes conectados (autenticados) el cambio de estado,
 // para que la lista de usuarios y los chats muestren online/offline al día.
-function notifyStatus(io, userId, isOnline) {
-    io.emit('user:status', { userId, isOnline });
+function notifyStatus(io, userId, isOnline, lastSeen = null) {
+    if (!io) return;
+    io.emit('user:status', { userId, isOnline, lastSeen });
+}
+
+// Desconecta únicamente las conexiones Socket.io asociadas a una sesión
+// (tokenHash). Las demás pestañas del mismo navegador comparten cookie y
+// sesión, así que también se desconectan; otros dispositivos con sesiones
+// distintas siguen conectados y conservan su presencia.
+export function disconnectSessionSockets(tokenHash) {
+    const affectedUsers = new Set();
+    for (const [socketId, entry] of connectedUsers.entries()) {
+        if (entry.tokenHash === tokenHash) {
+            affectedUsers.add(entry.userId);
+            connectedUsers.delete(socketId);
+            entry.socket.disconnect(true);
+        }
+    }
+    for (const userId of affectedUsers) {
+        syncUserPresence(userId);
+    }
 }
 
 // Desconecta todas las conexiones Socket.io activas de un usuario
-// (se usa al hacer logout para revocar también la sesión en tiempo real)
 export function disconnectUserSockets(userId) {
-    if (ioInstance) {
-        ioInstance.in(`user:${userId}`).disconnectSockets(true);
+    const affected = new Set();
+    for (const [socketId, entry] of connectedUsers.entries()) {
+        if (entry.userId === userId) {
+            affected.add(socketId);
+            connectedUsers.delete(socketId);
+            entry.socket.disconnect(true);
+        }
     }
+    if (affected.size > 0) syncUserPresence(userId);
 }
 
 // Exportar para uso en rutas HTTP

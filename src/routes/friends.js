@@ -153,7 +153,8 @@ router.put('/request/:id/accept', validationMiddleware(schemas.respondFriendRequ
                     userId: request.to_user_id,
                     friendId: request.to_user_id,
                     friendUsername: req.user.username,
-                    friendAvatar: req.user.avatar_url
+                    friendAvatar: req.user.avatar_url,
+                    is_online: !!req.user.is_online
                 }
             });
 
@@ -199,10 +200,13 @@ router.put('/request/:id/reject', validationMiddleware(schemas.respondFriendRequ
             return res.status(404).json({ error: 'Solicitud no encontrada' });
         }
 
-        // Notificar al que envió la solicitud
+        // Notificar al que envió la solicitud (y sincronizar sus pestañas)
         const io = getIO();
         if (io) {
-            io.to(`user:${result.rows[0].from_user_id}`).emit('friend:request_rejected', { requestId: id });
+            io.to(`user:${result.rows[0].from_user_id}`).emit('friend:request_rejected', {
+                requestId: id,
+                byUserId: userId
+            });
         }
 
         res.json({ message: 'Solicitud rechazada' });
@@ -261,10 +265,11 @@ router.delete('/:friendId', validationMiddleware(schemas.friendParams), async (r
             );
         });
 
-        // Notificar al otro usuario
+        // Notificar al otro usuario y sincronizar las demás pestañas propias
         const io = getIO();
         if (io) {
             io.to(`user:${friendId}`).emit('friend:removed', { friendId: userId });
+            io.to(`user:${userId}`).emit('friend:removed', { friendId });
         }
 
         res.json({ message: 'Amigo eliminado' });

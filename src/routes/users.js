@@ -1,6 +1,7 @@
 import express from 'express';
 import { query } from '../config/db.js';
 import { validationMiddleware, schemas } from '../middleware/validation.js';
+import { getIO } from '../socket/utils.js';
 
 const router = express.Router();
 
@@ -196,6 +197,12 @@ router.put('/me', validationMiddleware(schemas.updateProfile), async (req, res) 
              RETURNING id, username, email, avatar_url`,
             values
         );
+
+        // Sincronizar cambios de perfil en todas las pestañas/dispositivos
+        const io = getIO();
+        if (io) {
+            io.emit('user:updated', { user: result.rows[0] });
+        }
 
         res.json({ user: result.rows[0] });
     } catch (err) {

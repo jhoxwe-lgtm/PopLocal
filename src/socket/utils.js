@@ -38,6 +38,13 @@ export function leaveUserRoom(socket, userId) {
     socket.leave(`user:${userId}`);
 }
 
+// Indica si el usuario tiene al menos una conexión Socket.io activa
+export function hasConnectedUser(userId) {
+    if (!ioInstance) return false;
+    const room = ioInstance.sockets.adapter.rooms.get(`user:${userId}`);
+    return !!room && room.size > 0;
+}
+
 // Validar formato UUID (evita errores de PostgreSQL con entradas arbitrarias)
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

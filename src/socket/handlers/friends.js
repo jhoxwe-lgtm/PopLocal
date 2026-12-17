@@ -67,8 +67,8 @@ export function handleFriends(socket) {
 
             const request = result.rows[0];
 
-            // Confirmar al remitente
-            socket.emit('friend:request_sent', { request });
+            // Confirmar al remitente en todas sus pestañas/dispositivos
+            emitToUser(userId, 'friend:request_sent', { request });
 
             // Notificar al destinatario
             emitToUser(toUserId, 'friend:request_received', {
@@ -138,7 +138,7 @@ export function handleFriends(socket) {
                 }
             });
 
-            socket.emit('friend:request_accepted', {
+            emitToUser(userId, 'friend:request_accepted', {
                 friendship: {
                     userId: userId,
                     friendId: request.from_user_id,
@@ -175,10 +175,13 @@ export function handleFriends(socket) {
                 return socket.emit('friend:error', { error: 'Solicitud no encontrada' });
             }
 
-            // Notificar al remitente
-            emitToUser(result.rows[0].from_user_id, 'friend:request_rejected', { requestId });
+            // Notificar al remitente (incluye quién rechazó para actualizar sus pestañas)
+            emitToUser(result.rows[0].from_user_id, 'friend:request_rejected', {
+                requestId,
+                byUserId: userId
+            });
 
-            socket.emit('friend:request_rejected', { requestId });
+            emitToUser(userId, 'friend:request_rejected', { requestId });
 
         } catch (err) {
             console.error('Reject friend socket error:', err);
@@ -215,10 +218,9 @@ export function handleFriends(socket) {
                 );
             });
 
-            // Notificar al otro usuario
+            // Notificar al otro usuario y sincronizar las demás pestañas propias
             emitToUser(friendId, 'friend:removed', { friendId: userId });
-
-            socket.emit('friend:removed', { friendId });
+            emitToUser(userId, 'friend:removed', { friendId });
 
         } catch (err) {
             console.error('Remove friend socket error:', err);

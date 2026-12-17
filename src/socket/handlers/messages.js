@@ -1,33 +1,57 @@
 import { query } from '../../config/db.js';
 import { emitToUser, isUuid, checkRateLimit } from '../utils.js';
+import {
+    createMessage,
+    publishMessage,
+    markConversationRead
+} from '../../services/messages.js';
 
 export function handleMessages(socket) {
     const { userId } = socket.user;
 
     // Enviar mensaje
-    socket.on('message:send', async (data) => {
+    socket.on('message:send', async (data, ack) => {
+        const respond = typeof ack === 'function' ? ack : null;
+        let clientMessageId = null;
+
+        const fail = (error) => {
+            const payload = { error };
+            if (clientMessageId) payload.clientMessageId = clientMessageId;
+            if (respond) respond({ ok: false, ...payload });
+            else socket.emit('message:error', payload);
+        };
+
         try {
-            const { toUserId, content } = data || {};
+            const payload = data || {};
+            const { toUserId, content } = payload;
+            const rawClientId = payload.clientMessageId;
+
+            if (rawClientId !== undefined && rawClientId !== null) {
+                if (!isUuid(rawClientId)) {
+                    return fail('Identificador de mensaje inválido');
+                }
+                clientMessageId = rawClientId;
+            }
 
             // Límite equivalente al de la API REST (30 mensajes/min)
             if (!checkRateLimit(`msg:${userId}`, 60 * 1000, 30)) {
-                return socket.emit('message:error', { error: 'Demasiados mensajes. Espera un momento.' });
+                return fail('Demasiados mensajes. Espera un momento.');
             }
 
             if (!isUuid(toUserId)) {
-                return socket.emit('message:error', { error: 'Destinatario inválido' });
+                return fail('Destinatario inválido');
             }
 
             if (typeof content !== 'string' || content.trim().length === 0) {
-                return socket.emit('message:error', { error: 'Mensaje vacío' });
+                return fail('Mensaje vacío');
             }
 
-            if (content.length > 5000) {
-                return socket.emit('message:error', { error: 'Mensaje demasiado largo' });
+            if (content.trim().length > 5000) {
+                return fail('Mensaje demasiado largo');
             }
 
             if (toUserId === userId) {
-                return socket.emit('message:error', { error: 'No puedes enviarte mensajes a ti mismo' });
+                return fail('No puedes enviarte mensajes a ti mismo');
             }
 
             // Verificar amistad
@@ -37,32 +61,28 @@ export function handleMessages(socket) {
             );
 
             if (friendship.rows.length === 0) {
-                return socket.emit('message:error', { error: 'Solo puedes enviar mensajes a amigos' });
+                return fail('Solo puedes enviar mensajes a amigos');
             }
 
-            // Crear mensaje
-            const result = await query(
-                `INSERT INTO messages (sender_id, receiver_id, content)
-                 VALUES ($1, $2, $3)
-                 RETURNING id, sender_id, receiver_id, content, read_at, created_at`,
-                [userId, toUserId, content.trim()]
-            );
+            const { message: createdMessage, created } = await createMessage({
+                senderId: userId,
+                receiverId: toUserId,
+                content,
+                clientMessageId
+            });
 
-            const message = result.rows[0];
+            const message = await publishMessage(createdMessage, created);
 
-            // Confirmar al remitente
-            socket.emit('message:sent', { message });
-
-            // Enviar al destinatario
-            emitToUser(toUserId, 'message:new', { message });
-
+            if (respond) {
+                respond({ ok: true, message, duplicate: !created });
+            }
         } catch (err) {
             console.error('Send message socket error:', err);
-            socket.emit('message:error', { error: 'Error al enviar mensaje' });
+            fail('Error al enviar mensaje');
         }
     });
 
-    // Marcar mensajes como leídos
+    // Marcar mensajes como leídos (se sincroniza con todas las conexiones)
     socket.on('message:read', async (data) => {
         try {
             const { fromUserId } = data || {};
@@ -79,16 +99,7 @@ export function handleMessages(socket) {
                 return;
             }
 
-            await query(
-                `UPDATE messages
-                 SET read_at = NOW()
-                 WHERE sender_id = $1 AND receiver_id = $2 AND read_at IS NULL`,
-                [fromUserId, userId]
-            );
-
-            // Notificar al remitente
-            emitToUser(fromUserId, 'message:read', { fromUserId: userId });
-
+            await markConversationRead(userId, fromUserId);
         } catch (err) {
             console.error('Mark read socket error:', err);
         }

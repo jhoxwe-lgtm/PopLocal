@@ -97,6 +97,7 @@ export const friendsApi = {
 };
 
 export const messagesApi = {
+    conversations: () => api.get('/messages/conversations'),
     get: (friendId, params) => api.get(`/messages/${friendId}`, params),
     send: (data) => api.post('/messages', data),
     markRead: (friendId) => api.put(`/messages/read/${friendId}`),

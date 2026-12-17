@@ -4,7 +4,7 @@ import { query } from '../config/db.js';
 import { createSession, revokeSession, authMiddleware, optionalAuth } from '../middleware/auth.js';
 import { validationMiddleware, schemas } from '../middleware/validation.js';
 import { authLimiter } from '../middleware/rateLimit.js';
-import { disconnectUserSockets } from '../socket/index.js';
+import { disconnectSessionSockets } from '../socket/index.js';
 import { env } from '../config/env.js';
 
 const router = express.Router();
@@ -84,13 +84,8 @@ router.post('/login', authLimiter, validationMiddleware(schemas.login), async (r
             return res.status(401).json({ error: 'Credenciales inválidas' });
         }
 
-        // Actualizar estado online
-        await query(
-            `UPDATE users SET is_online = TRUE, last_seen = NOW() WHERE id = $1`,
-            [user.id]
-        );
-
-        // Crear sesión
+        // La presencia la gestiona exclusivamente Socket.io al conectar:
+        // un login HTTP sin conexión en tiempo real no marca online.
         await createSession(user.id, res);
 
         res.json({
@@ -99,7 +94,7 @@ router.post('/login', authLimiter, validationMiddleware(schemas.login), async (r
                 id: user.id,
                 username: user.username,
                 email: user.email,
-                isOnline: true
+                isOnline: !!user.is_online
             }
         });
     } catch (err) {
@@ -116,15 +111,10 @@ router.post('/logout', optionalAuth, async (req, res) => {
             const { createHash } = await import('crypto');
             const tokenHash = createHash('sha256').update(token).digest('hex');
             await revokeSession(tokenHash);
-        }
-
-        // Actualizar estado offline y cerrar sockets activos del usuario
-        if (req.user?.id) {
-            await query(
-                `UPDATE users SET is_online = FALSE, last_seen = NOW() WHERE id = $1`,
-                [req.user.id]
-            );
-            disconnectUserSockets(req.user.id);
+            // Cerrar solo las conexiones de esta sesión; la presencia se
+            // recalcula en el handler de desconexión (otras pestañas/dispositivos
+            // con la misma sesión caen, otras sesiones siguen online).
+            disconnectSessionSockets(tokenHash);
         }
 
         // Limpiar cookie

@@ -66,13 +66,19 @@ CREATE TABLE messages (
     receiver_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     content         TEXT NOT NULL,
     read_at         TIMESTAMPTZ,
+    delivered_at    TIMESTAMPTZ,
+    client_message_id UUID,
     created_at      TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Índices mensajes
-CREATE INDEX idx_messages_conversation ON messages(sender_id, receiver_id, created_at DESC);
+CREATE INDEX idx_messages_conversation ON messages(sender_id, receiver_id, created_at DESC, id DESC);
+CREATE INDEX idx_messages_conversation_rev ON messages(receiver_id, sender_id, created_at DESC, id DESC);
 CREATE INDEX idx_messages_receiver_unread ON messages(receiver_id, created_at DESC) WHERE read_at IS NULL;
 CREATE INDEX idx_messages_sender ON messages(sender_id, created_at DESC);
+-- Idempotencia de envíos: un cliente no puede duplicar el mismo mensaje al reintentar
+CREATE UNIQUE INDEX idx_messages_client_id ON messages(sender_id, client_message_id)
+    WHERE client_message_id IS NOT NULL;
 
 -- ============================================
 -- TABLA: SESIONES JWT (para invalidación)
@@ -95,7 +101,9 @@ CREATE INDEX idx_sessions_expires ON sessions(expires_at);
 -- FUNCIONES Y TRIGGERS
 -- ============================================
 
--- Función: Actualizar last_seen automáticamente
+-- Función: Actualizar last_seen (se conserva por compatibilidad de permisos;
+-- la presencia y last_seen se actualizan explícitamente desde Socket.io para
+-- que editar el perfil no falsee la última conexión).
 CREATE OR REPLACE FUNCTION update_last_seen()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -103,11 +111,6 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trigger_update_last_seen
-    BEFORE UPDATE ON users
-    FOR EACH ROW
-    EXECUTE FUNCTION update_last_seen();
 
 -- Función: Crear amistad bidireccional al aceptar solicitud
 CREATE OR REPLACE FUNCTION create_bidirectional_friendship()

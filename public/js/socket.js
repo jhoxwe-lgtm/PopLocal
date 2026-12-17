@@ -33,12 +33,14 @@ class SocketClient {
                 this.connected = true;
                 this.reconnectAttempts = 0;
                 this.emit('user:online');
+                this.dispatch('connect');
                 resolve();
             });
 
             this.socket.on('disconnect', (reason) => {
                 console.log('🔌 Socket desconectado:', reason);
                 this.connected = false;
+                this.dispatch('disconnect', reason);
                 if (reason === 'io server disconnect') {
                     // El servidor nos desconectó, no reconectar automáticamente
                     this.socket.connect();
@@ -85,6 +87,18 @@ class SocketClient {
         };
     }
 
+    // Emite eventos locales (connect/disconnect) a los listeners registrados
+    dispatch(event, data) {
+        const callbacks = this.listeners.get(event) || [];
+        callbacks.forEach(cb => {
+            try {
+                cb(data);
+            } catch (err) {
+                console.error(`Error en listener ${event}:`, err);
+            }
+        });
+    }
+
     off(event, callback) {
         if (!callback) {
             this.listeners.delete(event);
@@ -110,8 +124,27 @@ class SocketClient {
     rejectFriendRequest(requestId) { this.emit('friend:reject', { requestId }); }
     removeFriend(friendId) { this.emit('friend:remove', { friendId }); }
 
-    // Mensajes
-    sendMessage(toUserId, content) { this.emit('message:send', { toUserId, content }); }
+    // Mensajes: envío con acuse de recibo y timeout de confirmación
+    sendMessage(payload) {
+        return new Promise((resolve, reject) => {
+            if (!this.socket?.connected) {
+                return reject(new Error('Sin conexión en tiempo real'));
+            }
+            const data = typeof payload === 'string'
+                ? { toUserId: payload }
+                : payload;
+
+            this.socket.timeout(10000).emit('message:send', data, (err, response) => {
+                if (err) {
+                    return reject(new Error('Tiempo de espera agotado al enviar el mensaje'));
+                }
+                if (!response?.ok) {
+                    return reject(new Error(response?.error || 'No se pudo enviar el mensaje'));
+                }
+                resolve(response);
+            });
+        });
+    }
     markMessagesRead(fromUserId) { this.emit('message:read', { fromUserId }); }
     startTyping(toUserId) { this.emit('typing:start', { toUserId }); }
     stopTyping(toUserId) { this.emit('typing:stop', { toUserId }); }

@@ -75,7 +75,8 @@ export const schemas = {
     sendMessage: z.object({
         body: z.object({
             receiverId: z.string().uuid(),
-            content: z.string().min(1).max(5000)
+            content: z.string().trim().min(1).max(5000),
+            clientMessageId: z.string().uuid().optional()
         })
     }),
 

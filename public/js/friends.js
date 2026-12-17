@@ -6,12 +6,14 @@ import { usersApi, friendsApi, messagesApi } from './api.js';
 import { socket } from './socket.js';
 import { store, actions, selectors } from './state.js';
 import { showToast, formatRelativeTime, getInitials, escapeHtml } from './utils.js';
-import { renderMessages, updateTypingIndicator } from './chat.js';
+import { renderMessages, updateTypingIndicator, loadMessages, syncActiveConversation } from './chat.js';
 
 let searchDebounce = null;
 let currentSearchQuery = '';
 let pendingRequestTarget = null;
 const outgoingRequests = new Map(); // requestId -> toUserId
+let hasConnectedOnce = false;
+let refreshInFlight = null;
 
 // Actualiza el estado de amistad anidado (user.friendship) y repinta la lista
 function patchFriendship(userId, patch) {
@@ -105,18 +107,26 @@ async function loadRequests() {
 async function loadChats() {
     actions.setLoading('chats', true);
     try {
-        const data = await friendsApi.list();
-        actions.setChats(data.friends.map(f => ({
-            friend: f,
-            lastMessage: null,
-            lastMessageAt: f.friendship_since,
-            hasUnread: false
-        })));
+        // Previsualizaciones, no leídos y orden salen de PostgreSQL
+        const data = await messagesApi.conversations();
+        actions.setConversations(data.conversations || []);
     } catch (err) {
         showToast('Error cargando chats: ' + err.message, 'error');
     } finally {
         actions.setLoading('chats', false);
     }
+}
+
+// Sincroniza el estado completo tras reconectar o volver a la pestaña
+export async function refreshData() {
+    if (refreshInFlight) return refreshInFlight;
+    refreshInFlight = (async () => {
+        await Promise.all([loadUsers(), loadRequests(), loadChats()]);
+        await syncActiveConversation();
+    })().finally(() => {
+        refreshInFlight = null;
+    });
+    return refreshInFlight;
 }
 
 function debounceSearch(query) {
@@ -214,25 +224,25 @@ function renderUserActionButton(user) {
     const { friendship } = user;
 
     if (friendship.isFriend) {
-        return `<button class="btn btn-ghost btn-sm btn-friend-action" data-user-id="${user.id}" data-action="chat" title="Abrir chat">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        return `<button class="btn btn-ghost btn-sm btn-friend-action" data-user-id="${user.id}" data-action="chat" title="Abrir chat" aria-label="Abrir chat con ${escapeHtml(user.username)}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
         </button>`;
     }
 
     if (friendship.requestSent) {
-        return `<button class="btn btn-ghost btn-sm btn-friend-action" disabled title="Solicitud enviada">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+        return `<button class="btn btn-ghost btn-sm btn-friend-action" disabled title="Solicitud enviada" aria-label="Solicitud enviada a ${escapeHtml(user.username)}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
         </button>`;
     }
 
     if (friendship.requestReceived) {
-        return `<button class="btn btn-ghost btn-sm btn-friend-action" data-user-id="${user.id}" data-action="view-request" title="Ver solicitud">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+        return `<button class="btn btn-ghost btn-sm btn-friend-action" data-user-id="${user.id}" data-action="view-request" title="Ver solicitud" aria-label="Ver solicitud de ${escapeHtml(user.username)}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
         </button>`;
     }
 
-    return `<button class="btn btn-ghost btn-sm btn-friend-action" data-user-id="${user.id}" data-action="add" title="Agregar amigo">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="11" x2="22" y2="11"></line><line x1="20" y1="9" x2="20" y2="13"></line></svg>
+    return `<button class="btn btn-ghost btn-sm btn-friend-action" data-user-id="${user.id}" data-action="add" title="Agregar amigo" aria-label="Agregar a ${escapeHtml(user.username)} como amigo">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="11" x2="22" y2="11"></line><line x1="20" y1="9" x2="20" y2="13"></line></svg>
     </button>`;
 }
 
@@ -298,12 +308,15 @@ export function renderChats() {
         const friend = chat.friend;
         const unread = selectors.getUnreadCount(friend.id);
         const isActive = store.getState().activeChat?.friendId === friend.id;
+        const unreadLabel = unread > 0
+            ? `, ${unread > 99 ? 'más de 99' : unread} sin leer`
+            : '';
 
         return `
-            <a href="#" class="chat-item ${isActive ? 'active' : ''}" data-friend-id="${friend.id}" role="listitem">
+            <a href="#" class="chat-item ${isActive ? 'active' : ''}" data-friend-id="${friend.id}" role="listitem" aria-label="Abrir chat con ${escapeHtml(friend.username)}${unreadLabel}">
                 <div class="chat-item-avatar">
                     <div class="avatar" style="background: ${getAvatarColor(friend.username)}">${getInitials(friend.username)}</div>
-                    <span class="chat-header-status ${friend.is_online ? 'online' : ''}"></span>
+                    <span class="chat-header-status ${friend.is_online ? 'online' : ''}" aria-hidden="true"></span>
                 </div>
                 <div class="chat-item-info">
                     <div class="chat-item-header">
@@ -311,10 +324,10 @@ export function renderChats() {
                         <span class="chat-item-time">${chat.lastMessageAt ? formatRelativeTime(chat.lastMessageAt) : ''}</span>
                     </div>
                     <div class="chat-item-preview">
-                        ${chat.lastMessage ? `
-                            <span>${escapeHtml(chat.lastMessage)}</span>
-                            ${unread > 0 ? `<span class="badge badge-unread">${unread > 99 ? '99+' : unread}</span>` : ''}
-                        ` : '<span style="color: var(--text-muted)">Sin mensajes aún</span>'}
+                        ${chat.lastMessage
+                            ? `<span>${escapeHtml(chat.lastMessage)}</span>`
+                            : '<span style="color: var(--text-muted)">Sin mensajes aún</span>'}
+                        ${unread > 0 ? `<span class="badge badge-unread" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>` : ''}
                     </div>
                 </div>
             </a>
@@ -470,7 +483,7 @@ export function openChatWithUser(friendId) {
     actions.setActiveChat({ friendId, friendInfo: friend });
     actions.setUnreadCount(friendId, 0);
 
-    // Cargar mensajes
+    // Cargar mensajes con paginación (la función vive en chat.js)
     loadMessages(friendId);
 
     // En móvil, cerrar sidebar y su fondo
@@ -488,19 +501,6 @@ export function openChatWithUser(friendId) {
     setTimeout(() => document.getElementById('chat-input')?.focus(), 100);
 }
 
-async function loadMessages(friendId) {
-    actions.setLoading('messages', true);
-    try {
-        const data = await messagesApi.get(friendId, { limit: 50 });
-        // La API ya devuelve los mensajes en orden cronológico (más antiguos primero)
-        actions.setMessages(friendId, data.messages);
-    } catch (err) {
-        showToast('Error cargando mensajes: ' + err.message, 'error');
-    } finally {
-        actions.setLoading('messages', false);
-    }
-}
-
 function showChatArea() {
     document.getElementById('chat-empty').classList.add('hidden');
     document.getElementById('chat-empty').hidden = true;
@@ -513,7 +513,9 @@ function updateChatHeader(friend) {
     document.getElementById('chat-avatar').style.background = getAvatarColor(friend.username);
     document.getElementById('chat-name').textContent = friend.username;
     document.getElementById('chat-status').className = 'chat-header-status ' + (friend.is_online ? 'online' : '');
-    document.getElementById('chat-status-text').textContent = friend.is_online ? 'En línea' : `Visto ${formatRelativeTime(friend.last_seen)}`;
+    document.getElementById('chat-status-text').textContent = friend.is_online
+        ? 'En línea'
+        : (friend.last_seen ? `Visto ${formatRelativeTime(friend.last_seen)}` : 'Desconectado');
 }
 
 // ============================================
@@ -521,18 +523,61 @@ function updateChatHeader(friend) {
 // ============================================
 
 function setupSocketListeners() {
-    // Usuario online/offline
-    socket.on('user:status', ({ userId, isOnline }) => {
-        actions.updateUser(userId, { is_online: isOnline, last_seen: isOnline ? null : new Date().toISOString() });
+    // Usuario online/offline (Socket.io es la fuente de verdad)
+    socket.on('user:status', ({ userId, isOnline, lastSeen }) => {
+        const seenAt = lastSeen || (isOnline ? null : new Date().toISOString());
+        actions.updateUser(userId, { is_online: isOnline, last_seen: seenAt });
+
         // Actualizar en chats también
-        const { chats } = store.getState();
+        const { chats, activeChat } = store.getState();
         const chat = chats.find(c => c.friend.id === userId);
         if (chat) {
-            actions.updateChat(userId, { friend: { ...chat.friend, is_online: isOnline } });
+            const updatedFriend = { ...chat.friend, is_online: isOnline, last_seen: seenAt };
+            actions.updateChat(userId, { friend: updatedFriend });
+            if (activeChat?.friendId === userId) {
+                actions.setActiveChat({ friendId: userId, friendInfo: updatedFriend });
+                updateChatHeader(updatedFriend);
+            }
         }
-        // Si es el chat activo, actualizar header
-        if (chat && store.getState().activeChat?.friendId === userId) {
-            updateChatHeader({ ...chat.friend, is_online: isOnline, last_seen: isOnline ? null : new Date().toISOString() });
+    });
+
+    // Cambios de perfil sincronizados entre pestañas/dispositivos
+    socket.on('user:updated', ({ user: updated }) => {
+        if (!updated?.id) return;
+        const me = store.getState().user;
+        if (me?.id === updated.id) {
+            actions.setUser({ ...me, ...updated });
+            return;
+        }
+
+        const users = store.getState().users;
+        if (users.some(u => u.id === updated.id)) {
+            actions.updateUser(updated.id, {
+                username: updated.username,
+                avatar_url: updated.avatar_url
+            });
+        }
+
+        const requests = store.getState().requests;
+        if (requests.some(r => r.from_user_id === updated.id)) {
+            actions.setRequests(requests.map(r =>
+                r.from_user_id === updated.id ? { ...r, username: updated.username } : r
+            ));
+        }
+
+        const { chats, activeChat } = store.getState();
+        const chat = chats.find(c => c.friend.id === updated.id);
+        if (chat) {
+            const updatedFriend = {
+                ...chat.friend,
+                username: updated.username,
+                avatar_url: updated.avatar_url
+            };
+            actions.updateChat(updated.id, { friend: updatedFriend });
+            if (activeChat?.friendId === updated.id) {
+                actions.setActiveChat({ friendId: updated.id, friendInfo: updatedFriend });
+                updateChatHeader(updatedFriend);
+            }
         }
     });
 
@@ -585,26 +630,46 @@ function setupSocketListeners() {
         showToast('Solicitud rechazada', 'info');
     });
 
-    // Amigo eliminado
+    // Amigo eliminado (en cualquier pestaña/dispositivo)
     socket.on('friend:removed', ({ friendId }) => {
         applyFriendRemoved(friendId);
         showToast('Amistad eliminada', 'info');
     });
 
-    // Nuevo mensaje
+    // Nuevo mensaje (deduplicado por id y client_message_id en el store)
     socket.on('message:new', ({ message }) => {
+        if (!message?.id) return;
         actions.addMessage(message.sender_id, message);
-        // Si el chat está abierto, confirmar lectura al remitente
+
+        // Si el chat está abierto, confirmar lectura y sincronizar con el resto
         if (store.getState().activeChat?.friendId === message.sender_id) {
+            actions.markMessagesRead(message.sender_id);
             socket.markMessagesRead(message.sender_id);
         }
-        renderMessages();
     });
 
-    // Mensajes leídos
-    socket.on('message:read', ({ fromUserId }) => {
-        actions.markMessagesRead(fromUserId);
-        renderMessages();
+    // El amigo leyó mis mensajes: actualizar solo los mensajes propios
+    socket.on('message:read', ({ fromUserId, readAt }) => {
+        if (!fromUserId) return;
+        actions.markOwnMessagesRead(fromUserId, readAt);
+        if (store.getState().activeChat?.friendId === fromUserId) {
+            renderMessages();
+        }
+    });
+
+    // Mensajes propios entregados cuando el destinatario se conectó
+    socket.on('message:delivered', ({ fromUserId, deliveredAt, messageIds }) => {
+        if (!fromUserId) return;
+        actions.markOwnMessagesDelivered(fromUserId, deliveredAt, messageIds);
+        if (store.getState().activeChat?.friendId === fromUserId) {
+            renderMessages();
+        }
+    });
+
+    // Contador de no leídos sincronizado entre pestañas/dispositivos
+    socket.on('unread:update', ({ friendId, unreadCount }) => {
+        if (!friendId || typeof unreadCount !== 'number') return;
+        actions.setUnreadCount(friendId, unreadCount);
     });
 
     // Typing indicators
@@ -616,6 +681,21 @@ function setupSocketListeners() {
     socket.on('typing:stop', ({ fromUserId }) => {
         actions.removeTyping(fromUserId);
         updateTypingIndicator();
+    });
+
+    // Al reconectar, recuperar estado real del servidor
+    socket.on('connect', async () => {
+        if (hasConnectedOnce) {
+            await refreshData();
+        }
+        hasConnectedOnce = true;
+    });
+
+    // Volver a primer plano en móvil: refrescar datos sin recargar la página
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && store.getState().isAuthenticated) {
+            refreshData();
+        }
     });
 }
 
