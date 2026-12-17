@@ -5,10 +5,13 @@
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { io } from 'socket.io-client';
-import fetch from 'node-fetch';
 import { query } from '../../src/config/db.js';
 
-const BASE = process.env.BASE_URL || 'http://localhost:3001';
+// URL base hardcodeada para tests de integración (puerto 3001 del docker-compose.test.yml)
+const BASE = 'http://localhost:3001';
+
+// fetch es nativo en Node 18+
+const fetch = globalThis.fetch;
 
 async function api(path, { method = 'GET', body, token } = {}) {
   const headers = { 'Content-Type': 'application/json' };

@@ -46,13 +46,13 @@ CREATE INDEX idx_sessions_expires ON sessions(expires_at);
 -- TABLA: SOLICITUDES DE AMISTAD
 -- ============================================
 CREATE TABLE friend_requests (
-    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    from_user_id  UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    to_user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    status        VARCHAR(20) NOT NULL DEFAULT 'pending',
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (from_user_id, to_user_id)
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    from_user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    to_user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status          VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
+    created_at      TIMESTAMPTZ DEFAULT NOW(),
+    responded_at    TIMESTAMPTZ,
+    UNIQUE(from_user_id, to_user_id)
 );
 
 CREATE INDEX idx_friend_requests_to ON friend_requests(to_user_id, status);

@@ -6,11 +6,14 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 import { io } from 'socket.io-client';
-import fetch from 'node-fetch';
 import { query } from '../../src/config/db.js';
 
-const BASE = process.env.BASE_URL || 'http://localhost:3001';
+// URL base hardcodeada para tests de seguridad (puerto 3001 del docker-compose.test.yml)
+const BASE = 'http://localhost:3001';
 const rand = () => Math.random().toString(36).slice(2, 8);
+
+// fetch es nativo en Node 18+
+const fetch = globalThis.fetch;
 
 // Helpers
 async function api(path, { method = 'GET', body, token, headers = {}, rawBody } = {}) {

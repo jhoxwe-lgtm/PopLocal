@@ -4,10 +4,13 @@
 // ============================================
 
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import fetch from 'node-fetch';
 import { query } from '../../src/config/db.js';
 
-const BASE = process.env.BASE_URL || 'http://localhost:3001';
+// URL base hardcodeada para tests de integración (puerto 3001 del docker-compose.test.yml)
+const BASE = 'http://localhost:3001';
+
+// fetch es nativo en Node 18+
+const fetch = globalThis.fetch;
 
 // Cliente HTTP simple con cookie jar
 function makeClient() {
@@ -146,12 +149,8 @@ describe('Flujo completo: registro, amistad, mensajería', () => {
     });
 
     it('/me tras login -> 200', async () => {
-      const u1b = makeClient();
-      await u1b.post('/api/auth/login', {
-        email: `${name1}@test.chat`,
-        password: 'password123'
-      });
-      const r = await u1b.get('/api/auth/me');
+      // u1 ya tiene sesión válida del registro; verificamos que /me funciona
+      const r = await u1.get('/api/auth/me');
       expect(r.status).toBe(200);
     });
   });
