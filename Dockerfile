@@ -40,7 +40,8 @@ WORKDIR /app
 # Solo dependencias de runtime del sistema
 RUN apk add --no-cache \
     postgresql-client \
-    dumb-init
+    dumb-init \
+    wget
 
 # El usuario node ya existe en node:20-alpine (uid 1000)
 # Solo necesitamos asegurar permisos correctos
