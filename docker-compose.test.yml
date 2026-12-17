@@ -42,10 +42,10 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/health || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 15s
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
     networks:
       - test-network
     # No read_only ni tmpfs aquí para que vitest pueda escribir coverage
