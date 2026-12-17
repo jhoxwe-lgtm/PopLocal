@@ -17,8 +17,7 @@ CREATE TABLE users (
     avatar_url      VARCHAR(500),
     is_online       BOOLEAN      NOT NULL DEFAULT FALSE,
     last_seen       TIMESTAMPTZ,
-    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_users_email ON users(email);
@@ -129,7 +128,7 @@ LEFT JOIN LATERAL (
 WHERE f.user_id = current_setting('app.current_user_id', true)::uuid;
 
 -- ============================================
--- FUNCIÓN: Actualizar last_seen (solo en transiciones reales)
+-- FUNCIÓN: Actualizar last_seen (solo en transiciones reales online/offline)
 -- ============================================
 CREATE OR REPLACE FUNCTION update_last_seen_on_transition()
 RETURNS TRIGGER AS $$
@@ -139,7 +138,6 @@ BEGIN
     ELSE
         NEW.last_seen = OLD.last_seen;
     END IF;
-    NEW.updated_at = NOW();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -152,18 +150,18 @@ CREATE TRIGGER trigger_update_last_seen
     EXECUTE FUNCTION update_last_seen_on_transition();
 
 -- ============================================
--- PERMISOS PARA USUARIO DE APLICACIÓN (chat_app)
+-- PERMISOS PARA USUARIO DE APLICACIÓN (chat_test)
 -- ============================================
--- Permitir a chat_app crear tablas (necesario para migraciones automáticas)
-GRANT CREATE ON SCHEMA public TO chat_app;
-GRANT USAGE, CREATE ON SCHEMA public TO chat_app;
+-- Permitir a chat_test crear tablas (necesario para migraciones automáticas)
+GRANT CREATE ON SCHEMA public TO chat_test;
+GRANT USAGE, CREATE ON SCHEMA public TO chat_test;
 
--- Transferir ownership de todas las tablas a chat_app para que pueda crear índices
-ALTER TABLE users OWNER TO chat_app;
-ALTER TABLE sessions OWNER TO chat_app;
-ALTER TABLE friend_requests OWNER TO chat_app;
-ALTER TABLE friendships OWNER TO chat_app;
-ALTER TABLE messages OWNER TO chat_app;
+-- Transferir ownership de todas las tablas a chat_test para que pueda crear índices
+ALTER TABLE users OWNER TO chat_test;
+ALTER TABLE sessions OWNER TO chat_test;
+ALTER TABLE friend_requests OWNER TO chat_test;
+ALTER TABLE friendships OWNER TO chat_test;
+ALTER TABLE messages OWNER TO chat_test;
 
--- Transferir ownership de la vista a chat_app para que pueda recrearla
-ALTER VIEW v_recent_conversations OWNER TO chat_app;
+-- Transferir ownership de la vista a chat_test para que pueda recrearla
+ALTER VIEW v_recent_conversations OWNER TO chat_test;
