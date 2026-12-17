@@ -48,7 +48,12 @@ Caddy firma con su **CA interna**. Para que tus dispositivos confíen:
    docker cp pop-caddy-1:/data/caddy/pki/authorities/local/root.crt caddy-root.crt
    ```
 2. Instálalo según el dispositivo:
-   - **Windows:** doble clic → *Instalar certificado* → *Equipo local* → *Entidades de certificación raíz de confianza*.
+   - **Windows (automático):** `certutil -user -addstore -f Root caddy-root.crt`
+     (o doble clic → *Instalar certificado* → *Entidades de certificación raíz de confianza*).
+     Después **cierra y reabre el navegador**. En Firefox hay que importarlo aparte:
+     *Ajustes → Privacidad y seguridad → Certificados → Ver certificados → Autoridades → Importar*.
+     Nota: `curl.exe` de Windows puede pedir `--ssl-no-revoke` porque la CA interna no publica CRL;
+     los navegadores no tienen este problema.
    - **Android:** Ajustes → Seguridad → *Instalar certificado CA* (usa `caddy-root.crt`).
    - **iOS:** Ajustes → General → VPN y gestión de dispositivos → instalar perfil;
      luego activar confianza en *Ajustes → General → Información → Confianza de certificados*.
