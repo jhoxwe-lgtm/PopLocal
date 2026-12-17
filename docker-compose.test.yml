@@ -13,8 +13,8 @@ services:
       POSTGRES_DB: localchat_test
     volumes:
       - ./database/init-test.sql:/docker-entrypoint-initdb.d/init-test.sql:ro
-    tmpfs:
-      - /var/lib/postgresql/data  # Datos en memoria, se borran al parar
+      # tmpfs removido: en GitHub Actions puede fallar por permisos
+      # Los datos se pierden al parar el contenedor igualmente por ser test
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U chat_test -d localchat_test"]
       interval: 2s
