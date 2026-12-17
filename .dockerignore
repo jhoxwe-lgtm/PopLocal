@@ -1,9 +1,50 @@
+# Entorno y secretos
 .env
 .env.*
 !.env.example
+
+# Dependencias y build
 node_modules
 npm-debug.log*
-tests
+# package-lock.json se necesita para npm ci
+
+# Tests y desarrollo - permitir en build context para tests
+# tests
+# *.test.js
+# *.spec.js
+vitest.config.ts
+coverage
+
+# Git y CI
 .git
+.github
 .gitignore
+
+# Documentación
 README.md
+TESTING.md
+*.md
+!docker-compose*.yml
+!Dockerfile
+
+# IDE y OS
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Scripts de instalación (no necesarios en runtime)
+install.sh
+install.ps1
+Instalar-PopLocal.bat
+
+# Configuración de desarrollo
+vitest.config.ts
+# migration-config.js se necesita en runtime
+# PopLocal-Plan-de-Mejora.pdf
+
+# Cache y temporales
+*.log
+*.tmp
+*.temp
+.cache

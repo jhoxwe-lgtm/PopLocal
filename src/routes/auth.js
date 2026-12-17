@@ -9,10 +9,10 @@ import { env } from '../config/env.js';
 
 const router = express.Router();
 
-// Hash ficticio para igualar el tiempo de respuesta cuando el email no existe
+/* Hash ficticio para igualar el tiempo de respuesta cuando el email no existe */
 const DUMMY_HASH = '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj/RK.PZvO.S';
 
-// POST /api/auth/register
+/* POST /api/auth/register */
 router.post('/register', authLimiter, validationMiddleware(schemas.register), async (req, res) => {
     try {
         const { username, email, password } = req.validated.body;
@@ -58,7 +58,7 @@ router.post('/register', authLimiter, validationMiddleware(schemas.register), as
     }
 });
 
-// POST /api/auth/login
+/* POST /api/auth/login */
 router.post('/login', authLimiter, validationMiddleware(schemas.login), async (req, res) => {
     try {
         const { email, password } = req.validated.body;
@@ -103,7 +103,7 @@ router.post('/login', authLimiter, validationMiddleware(schemas.login), async (r
     }
 });
 
-// POST /api/auth/logout
+/* POST /api/auth/logout */
 router.post('/logout', optionalAuth, async (req, res) => {
     try {
         const token = req.cookies?.token;
@@ -132,7 +132,7 @@ router.post('/logout', optionalAuth, async (req, res) => {
     }
 });
 
-// GET /api/auth/me
+/* GET /api/auth/me */
 router.get('/me', authMiddleware, async (req, res) => {
     try {
         if (!req.user) {
