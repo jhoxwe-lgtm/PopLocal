@@ -103,14 +103,16 @@ jobs:
             fi
             sleep 2
           done
-          # Wait for app-test to be ready (poll health endpoint directly)
-          for i in {1..60}; do
-            if docker compose -f docker-compose.test.yml exec -T app-test wget -q -O /dev/null http://127.0.0.1:3000/health; then
+          # Wait for app-test to be ready (poll health endpoint directly, with longer timeout)
+          for i in {1..120}; do
+            if docker compose -f docker-compose.test.yml exec -T app-test wget -q -O /dev/null http://127.0.0.1:3000/health 2>/dev/null; then
               echo "App ready"
               break
             fi
-            sleep 3
+            sleep 2
           done
+          # Verify app-test is running
+          docker compose -f docker-compose.test.yml ps app-test
 
       - name: Run integration tests (in app-test container)
         run: |
