@@ -110,7 +110,7 @@ jobs:
           docker compose -f docker-compose.test.yml run --rm -u root \
             -e BASE_URL=http://app-test:3000 \
             -e DATABASE_URL=postgresql://chat_test:chat_test_password@postgres-test:5432/localchat_test \
-            -e JWT_SECRET=test-secret-key-for-ci-only \
+            -e JWT_SECRET=test-secret-key-for-ci-only-32chars \
             app-test sh -c "npm ci && npm run test:integration"
 
       - name: Run security tests (in test runner container)
@@ -118,7 +118,7 @@ jobs:
           docker compose -f docker-compose.test.yml run --rm -u root \
             -e BASE_URL=http://app-test:3000 \
             -e DATABASE_URL=postgresql://chat_test:chat_test_password@postgres-test:5432/localchat_test \
-            -e JWT_SECRET=test-secret-key-for-ci-only \
+            -e JWT_SECRET=test-secret-key-for-ci-only-32chars \
             app-test sh -c "npm ci && npm run test:security"
 
       - name: Upload coverage
