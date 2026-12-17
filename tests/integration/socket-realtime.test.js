@@ -7,8 +7,10 @@ import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { io } from 'socket.io-client';
 import { query } from '../../src/config/db.js';
 
-// URL base configurable via env (en CI usa BASE_URL=http://app-test:3000)
-const BASE = process.env.BASE_URL || 'http://localhost:3001';
+// URL base configurable via env (en CI usa BASE_URL_PROTOCOL, BASE_URL_HOST, BASE_URL_PORT)
+const BASE = (process.env.BASE_URL_PROTOCOL && process.env.BASE_URL_HOST && process.env.BASE_URL_PORT)
+  ? `${process.env.BASE_URL_PROTOCOL}://${process.env.BASE_URL_HOST}:${process.env.BASE_URL_PORT}`
+  : process.env.BASE_URL || 'http://localhost:3001';
 
 // fetch es nativo en Node 18+
 const fetch = globalThis.fetch;
