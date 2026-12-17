@@ -95,11 +95,18 @@ jobs:
       - name: Start test stack (PostgreSQL + App)
         run: |
           docker compose -f docker-compose.test.yml up -d postgres-test app-test
-          # Wait for healthchecks
+          # Wait for PostgreSQL
+          for i in {1..30}; do
+            if docker compose -f docker-compose.test.yml exec -T postgres-test pg_isready -U chat_test -d localchat_test; then
+              echo "PostgreSQL ready"
+              break
+            fi
+            sleep 2
+          done
+          # Wait for app-test to be ready (poll health endpoint directly)
           for i in {1..60}; do
-            if docker compose -f docker-compose.test.yml exec -T postgres-test pg_isready -U chat_test -d localchat_test && \
-               docker compose -f docker-compose.test.yml exec -T app-test wget -q -O /dev/null http://localhost:3000/health; then
-              echo "Stack ready"
+            if docker compose -f docker-compose.test.yml exec -T app-test wget -q -O /dev/null http://127.0.0.1:3000/health; then
+              echo "App ready"
               break
             fi
             sleep 3
