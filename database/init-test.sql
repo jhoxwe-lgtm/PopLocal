@@ -17,7 +17,8 @@ CREATE TABLE users (
     avatar_url      VARCHAR(500),
     is_online       BOOLEAN      NOT NULL DEFAULT FALSE,
     last_seen       TIMESTAMPTZ,
-    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_users_email ON users(email);
