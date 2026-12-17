@@ -108,7 +108,6 @@ jobs:
       - name: Run integration tests (in test runner container)
         run: |
           docker compose -f docker-compose.test.yml run --rm -u root \
-            --network poplocal_test-network \
             -e BASE_URL_PROTOCOL=http \
             -e BASE_URL_HOST=app-test \
             -e BASE_URL_PORT=3000 \
@@ -119,7 +118,6 @@ jobs:
       - name: Run security tests (in test runner container)
         run: |
           docker compose -f docker-compose.test.yml run --rm -u root \
-            --network poplocal_test-network \
             -e BASE_URL_PROTOCOL=http \
             -e BASE_URL_HOST=app-test \
             -e BASE_URL_PORT=3000 \
