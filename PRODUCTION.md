@@ -101,9 +101,25 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 Las migraciones de BD se aplican solas al arrancar la app.
 
-## 8. Volver a desarrollo
+## 8. Modo HTTP local (sin certificados) — recomendado para uso en casa
+
+Si no quieres instalar la CA en cada dispositivo, usa el modo HTTP en tu red local
+(el tráfico no sale de tu Wi-Fi). Es el modo por defecto del proyecto:
 
 ```bash
-docker compose up -d --build app
+docker stop pop-caddy-1          # detener Caddy (si estaba activo)
+docker compose up -d --build app # app con puerto 3000 publicado
 ```
-Esto restaura el puerto 3000 y el modo desarrollo.
+
+Acceso:
+- PC: `http://localhost:3000`
+- Móvil / otros dispositivos: `http://<IP-local>:3000` (ej. `http://192.168.1.21:3000`)
+
+Sin avisos de certificado ni pasos extra en ningún dispositivo.
+
+## 9. Volver a HTTPS (producción)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+Esto republica Caddy en 80/443 y retira el puerto 3000 directo.
