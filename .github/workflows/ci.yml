@@ -105,15 +105,21 @@ jobs:
             sleep 3
           done
 
-      - name: Run integration tests (inside test container)
+      - name: Run integration tests (in test runner container)
         run: |
-          docker compose -f docker-compose.test.yml exec -T app-test \
-            sh -c "BASE_URL=http://localhost:3000 DATABASE_URL=postgresql://chat_test:chat_test_password@postgres-test:5432/localchat_test npm run test:integration"
+          docker compose -f docker-compose.test.yml run --rm \
+            -e BASE_URL=http://app-test:3000 \
+            -e DATABASE_URL=postgresql://chat_test:chat_test_password@postgres-test:5432/localchat_test \
+            -e JWT_SECRET=test-secret-key-for-ci-only \
+            app-test npm run test:integration
 
-      - name: Run security tests (inside test container)
+      - name: Run security tests (in test runner container)
         run: |
-          docker compose -f docker-compose.test.yml exec -T app-test \
-            sh -c "BASE_URL=http://localhost:3000 DATABASE_URL=postgresql://chat_test:chat_test_password@postgres-test:5432/localchat_test npm run test:security"
+          docker compose -f docker-compose.test.yml run --rm \
+            -e BASE_URL=http://app-test:3000 \
+            -e DATABASE_URL=postgresql://chat_test:chat_test_password@postgres-test:5432/localchat_test \
+            -e JWT_SECRET=test-secret-key-for-ci-only \
+            app-test npm run test:security
 
       - name: Upload coverage
         uses: actions/upload-artifact@v4
